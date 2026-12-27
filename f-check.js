@@ -906,7 +906,7 @@
         c = cfg(),
         lim = (k, l, u) =>
           `<label class="fl"><span>${l}</span><input type="text" inputmode="numeric" data-cklim="${k}" value="${c[k] || ''}" placeholder="${u}"></label>`;
-      el.innerHTML = `<div class="ckt"><b class="${R.bad ? 'bad' : ''}">${R.bad} ${tr('σοβαρά')}</b><b>${R.warn} ${tr('προσοχή')}</b><b>${R.ok} ${tr('σωστά')}</b></div>
+      el.innerHTML = `<div class="ckt"><b class="${R.bad ? 'bad' : ''}">${R.bad} ${tr('σοβαρά')}</b><b>${R.warn} ${tr('προσοχή')}</b><b class="okt">${A.mark()}${R.ok} ${tr('σωστά')}</b></div>
       <p class="pad muted">${tr('Τελευταίος έλεγχος')}: ${new Date(A.S.get('tc.checkts.' + A.curId, TCClock.real())).toLocaleString(I18N.loc, {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})}. ${tr('Ξανατρέχει μόνος του όταν αλλάζει το πλάνο.')}</p>
       ${sec('bad', tr('Σοβαρά'))}${sec('warn', tr('Προσοχή'))}
       ${!R.bad && !R.warn ? `<p class="pad">${tr('Δεν βρέθηκε κάτι που να θέλει αλλαγή.')}</p>` : ''}

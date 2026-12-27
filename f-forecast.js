@@ -406,7 +406,7 @@
               }
             ];
             A.renderMoney();
-            A.toast(tr('Μπήκε στα έξοδα'), {
+            A.done(tr('Μπήκε στα έξοδα'), {
               label: tr('Αναίρεση'),
               run: () => {
                 A.exp = A.exp.filter(q => q.id !== id);

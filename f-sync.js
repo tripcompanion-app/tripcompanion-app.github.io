@@ -187,7 +187,7 @@
         A.S.set(K(c.id), {key: c.key, sk: c.sk, seen: {}, last: null, sent: {t: A.S.get('tc.tsave.' + c.id, 0)}});
         wait = null;
         A.S.del('tc.gjoin');
-        A.toast(tr('Μπήκες στην παρέα'));
+        A.done(tr('Μπήκες στην παρέα'));
         for (const [p, kk, ss] of c.later.splice(0)) await apply(c, p, kk, ss);
       } else {
         if (A.curId !== c.id) return;
@@ -297,7 +297,7 @@
         if (mine.id !== A.curId) A.openTrip(mine.id);
         A.S.set(K(mine.id), {key: m[2], sk: G(mine.id)?.sk || rnd(), seen: {}, sent: {}, last: null});
         wait = null;
-        A.toast(tr('Μπήκες στην παρέα'));
+        A.done(tr('Μπήκες στην παρέα'));
       } else {
         wait = {gid: m[1], key: m[2], sk: rnd()};
         A.S.set('tc.gjoin', wait);

@@ -744,7 +744,7 @@
           const m = +ds.alarm;
           NAT()
             .alarm({hour: Math.floor(m / 60), minute: m % 60, message: `${tr('Ταξίδι')}: ${ds.alabel || ''}`})
-            .then(() => A.toast(tr('Το ξυπνητήρι μπήκε στο ρολόι')))
+            .then(() => A.done(tr('Το ξυπνητήρι μπήκε στο ρολόι')))
             .catch(e => A.toast(e.message || tr('Δεν μπήκε το ξυπνητήρι')));
           return true;
         }

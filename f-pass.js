@@ -241,9 +241,9 @@
       el.innerHTML = !R.pass
         ? `<div class="pad"><p class="muted">${tr('Το ταξίδι δεν έχει πάσο. Βάλε το πάσο σου (όνομα, μέρες ταξιδιού) στην Επεξεργασία και ο έλεγχος θα δείξει τι χρειάζεται κράτηση και πόσες μέρες χρησιμοποιείς.')}</p></div>`
         : `
-      ${lastFix ? `<div class="pad"><div class="btns" style="margin-top:0"><b class="ok">${tr('Εφαρμόστηκε')}</b> <button class="btn small" type="button" data-act="pfixundo">${tr('Αναίρεση')}</button></div></div>` : ''}
+      ${lastFix ? `<div class="pad"><div class="btns" style="margin-top:0"><b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b> <button class="btn small" type="button" data-act="pfixundo">${tr('Αναίρεση')}</button></div></div>` : ''}
       <div class="stbig"><div><small>${tr('Τρένα')}</small><b>${R.trains}</b></div><div><small>${tr('Μέρες πάσου')}</small><b class="${R.have && R.need > R.have ? 'over' : ''}">${R.need}${R.have ? '/' + R.have : ''}</b></div><div><small>${tr('Προσοχή')}</small><b class="${W.length ? 'over' : ''}">${W.length}</b></div></div>
-      ${W.length ? `<div class="sec"><h3>${tr('Θέλουν προσοχή')}</h3><ul class="pchk">${W.map(li).join('')}</ul></div>` : `<div class="pad"><p>${tr('Δεν βρέθηκε πρόβλημα στο πρόγραμμα.')}</p></div>`}
+      ${W.length ? `<div class="sec"><h3>${tr('Θέλουν προσοχή')}</h3><ul class="pchk">${W.map(li).join('')}</ul></div>` : `<div class="pad"><p>${A.mark()}${tr('Δεν βρέθηκε πρόβλημα στο πρόγραμμα.')}</p></div>`}
       ${I.length ? `<div class="sec"><h3>${tr('Καλό να ξέρεις')}</h3><ul class="pchk">${I.map(li).join('')}</ul></div>` : ''}
       <p class="muted pad">${tr('Γενικοί κανόνες για Interrail / Eurail / DiscoverEU· οι τιμές κράτησης είναι ενδεικτικές. Επιβεβαίωσε στην εφαρμογή Rail Planner.')}<br>${rulesLine()}</p>`;
     }
@@ -282,7 +282,7 @@
       A.renderAll();
       lastFix = true;
       render();
-      A.toast(tr('Το πρόγραμμα άλλαξε'));
+      A.done(tr('Το πρόγραμμα άλλαξε'));
     }
     window.TCPass = {brand: (s, r, d) => brand(s, r, d), check: T => check(T), trains: T => trains(T)};
     return {
@@ -324,7 +324,7 @@
           n = R.items.filter(x => x.lvl === 'warn').length;
         pb.insertAdjacentHTML(
           'beforeend',
-          `<a class="pline${n ? ' warn' : ''}" href="#pass"><span>${tr('Έλεγχος πάσου')}</span><b>${n ? `${n} ${trn(n, tr('προειδοποίηση'), tr('προειδοποιήσεις'))}` : tr('όλα εντάξει')}</b><i>›</i></a>`
+          `<a class="pline${n ? ' warn' : ''}" href="#pass"><span>${tr('Έλεγχος πάσου')}</span><b>${n ? `${n} ${trn(n, tr('προειδοποίηση'), tr('προειδοποιήσεις'))}` : `<span class="okt">${A.mark()}${tr('όλα εντάξει')}</span>`}</b><i>›</i></a>`
         );
       },
       _test: {check, brand, trains}

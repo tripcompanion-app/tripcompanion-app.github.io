@@ -344,7 +344,7 @@ One leg per train (a change of trains = two legs). Use the local times printed o
       A.renderAll();
       st.applied = true;
       render();
-      A.toast(tr('Η κράτηση μπήκε στο ταξίδι'));
+      A.done(tr('Η κράτηση μπήκε στο ταξίδι'));
     }
     function undo() {
       const b = A.S.get('tc.undo.' + A.curId, null);
@@ -385,7 +385,7 @@ One leg per train (a change of trains = two legs). Use the local times printed o
         )
         .join('')}
       <div class="bkg">${inp('x', 'coach', R.coach, tr('Βαγόνι'), '7em')}${inp('x', 'seat', R.seat, tr('Θέση'), '7em')}${inp('x', 'code', R.code, tr('Κωδικός κράτησης'))}</div>
-      <div class="btns">${st.applied ? `<b class="ok">${tr('Μπήκε στο ταξίδι')}</b> <button class="btn" type="button" data-act="bkundo">${tr('Αναίρεση')}</button>` : `<button class="btn pri" type="button" data-act="bkapply">${tr('Πρόσθεσε στο ταξίδι')}</button>`}</div>
+      <div class="btns">${st.applied ? `<b class="okt">${A.mark()}${tr('Μπήκε στο ταξίδι')}</b> <button class="btn" type="button" data-act="bkundo">${tr('Αναίρεση')}</button>` : `<button class="btn pri" type="button" data-act="bkapply">${tr('Πρόσθεσε στο ταξίδι')}</button>`}</div>
       <p class="muted">${tr('Το αρχείο μπαίνει στα Έγγραφα, η θέση και ο κωδικός στη γραμμή του τρένου, και η κράτηση στα Εισιτήρια.')}</p></div>`
         : ''
     }`;

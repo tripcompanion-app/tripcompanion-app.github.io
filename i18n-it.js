@@ -2165,8 +2165,6 @@
   'Ρώτα ό,τι θέλεις για το ταξίδι ή ζήτα αλλαγή στο πρόγραμμα.':
     'Chiedi quello che vuoi sul viaggio o chiedi una modifica al programma.',
   'Αναζήτηση στο ταξίδι…': 'Cerca nel viaggio…',
-  'Πάτα για λήψη· άνοιξε το αρχείο για να ενημερωθεί η εφαρμογή. Τα δεδομένα σου μένουν.':
-    'Tocca per scaricare; apri il file per aggiornare l’app. I tuoi dati restano.',
   'Πριν από κάθε αναχώρηση, ξύπνημα, ώρα να φύγεις, βροχή.': 'Prima di ogni partenza, sveglia, ora di uscire, pioggia.',
   'Ζωντανή μέρα με GPS': 'Giornata in diretta con il GPS',
   'Δείχνει μόνη της το τρένο σου όταν φτάνεις στον σταθμό και το check-in όταν φτάνεις στο κατάλυμα.':
@@ -2299,7 +2297,6 @@
   'Τίποτα σημαντικό κοντά στη γραμμή.': 'Niente di notevole vicino alla linea.',
   'Κατέβασε στάσεις και αξιοθέατα': 'Scarica fermate e panorami',
   'Για όλα τα τρένα του ταξιδιού': 'Per tutti i treni del viaggio',
-  'Δρομολόγια: Transitous (ανοιχτά δεδομένα).': 'Orari: Transitous (dati aperti).',
   'Φτάνεις σε λιγότερο από 10′.': 'Arrivi tra meno di 10′.',
   'Σε 10′ κατεβαίνεις': 'La tua fermata tra 10′',
   'Μάζεψε τα πράγματά σου.': 'Raccogli le tue cose.',
@@ -2402,8 +2399,6 @@
   'Κατέγραψε με φωτογραφία': 'Segna con una foto',
   'Επόμενα δρομολόγια': 'Viaggi successivi',
   'Βρες τα επόμενα τρένα': 'Trova i treni successivi',
-  'Δρομολόγια: Transitous (δωρεάν, ανοιχτά δεδομένα). Επιβεβαίωσε στον πίνακα του σταθμού.':
-    'Orari: Transitous (gratis, dati aperti). Conferma sul tabellone della stazione.',
   'Ή γράψε την ώρα του τρένου που θα πάρεις': 'O scrivi l’ora del treno che prenderai',
   'Νέο πρόγραμμα της μέρας': 'Nuovo programma del giorno',
   'Διάλεξε ένα δρομολόγιο ή γράψε την ώρα, για να δεις το νέο πρόγραμμα.':
@@ -2638,8 +2633,6 @@
   'Δεν υπάρχουν τρένα με ώρα στο υπόλοιπο ταξίδι.': 'Nel resto del viaggio non ci sono treni con un orario.',
   'Η πηγή έχει σήμερα δρομολόγια ως': 'Oggi la fonte ha orari fino al',
   'Πώς γίνεται ο έλεγχος': 'Come funziona il controllo',
-  'Οι ώρες έρχονται από το Transitous, που μαζεύει τα δρομολόγια που δημοσιεύουν οι σιδηρόδρομοι. Δεν τις γράφει AI. Ελέγχονται μία φορά την εβδομάδα, και κάθε μέρα τις τελευταίες 14.':
-    'Gli orari vengono da Transitous, che raccoglie quelli pubblicati dalle compagnie. Nessuna IA li scrive. Si controllano una volta alla settimana, e ogni giorno negli ultimi 14.',
   'Με κλειστή εφαρμογή το Android μπορεί να καθυστερήσει ή να παραλείψει έναν έλεγχο, ειδικά με εξοικονόμηση μπαταρίας. Γι’ αυτό ελέγχω και κάθε φορά που ανοίγεις την εφαρμογή.':
     'Con l’app chiusa, Android può ritardare o saltare un controllo, soprattutto con il risparmio energetico. Per questo controllo anche ogni volta che apri l’app.',
   'Άλλαξε η ώρα σε τρένο με κράτηση. Έλεγξε με τον σιδηρόδρομο.':
@@ -2975,5 +2968,46 @@
   'Ελαφρύ: φαρμακείο, συχνά αρκεί.': 'Lieve: spesso basta una farmacia.',
   'Στο δημόσιο νοσοκομείο δείχνεις την Ευρωπαϊκή Κάρτα.':
     'Nell’ospedale pubblico mostri la Tessera europea di assicurazione malattia.',
-  'Φωτογραφίες: Wikipedia · Wikimedia Commons': 'Foto: Wikipedia · Wikimedia Commons'
+  'Φωτογραφίες: Wikipedia · Wikimedia Commons': 'Foto: Wikipedia · Wikimedia Commons',
+  'Πηγές': 'Fonti',
+  'Πηγές δρομολογίων': 'Fonti degli orari',
+  'Από πού έρχονται οι ώρες, με ποια άδεια και τι λείπει.': 'Da dove vengono gli orari, con quale licenza e che cosa manca.',
+  'Ώρες από τα ανοιχτά δεδομένα των σιδηροδρόμων.': 'Orari dai dati aperti delle ferrovie.',
+  'Ώρες από ανοιχτά δεδομένα των σιδηροδρόμων. Επιβεβαίωσε στον πίνακα του σταθμού.': 'Orari da dati aperti delle ferrovie. Conferma sul tabellone della stazione.',
+  'Οι σταθμοί, η μέρα και η ώρα. Δεν γράφονται σε κανένα αρχείο.': 'Le stazioni, il giorno e l’ora. Non vengono scritti in nessun file.',
+  'Ο server μας, στην Oracle, στο Μιλάνο της Ιταλίας': 'Il nostro server, presso Oracle, a Milano',
+  'Δεν υπάρχει λογαριασμός, διαφήμιση ή μέτρηση χρήσης. Ο μόνος δικός μας server απαντά για δρομολόγια. Κρατά τη διεύθυνση IP σου στη μνήμη το πολύ 24 ώρες, μόνο για να μετρά πόσες ερωτήσεις κάνει.': 'Non ci sono account, pubblicità o misurazioni d’uso. Il nostro unico server risponde sugli orari. Tiene il tuo indirizzo IP in memoria per 24 ore al massimo, solo per contare le richieste.',
+  'Τα δρομολόγια δεν απαντούν τώρα.': 'Gli orari non rispondono in questo momento.',
+  'Τα δρομολόγια δεν απαντούν τώρα. Αυτές οι ώρες είναι αποθηκευμένες από τις {d}.': 'Gli orari non rispondono in questo momento. Questi orari sono stati salvati il {d}.',
+  'Δες τις ώρες στην εταιρεία ή στο Google Maps.': 'Guarda gli orari sul sito della compagnia o su Google Maps.',
+  'Λείπουν τα δρομολόγια από': 'Mancano gli orari di',
+  'Δεν έχουμε δρομολόγια για αυτή την περιοχή.': 'Non abbiamo orari per questa zona.',
+  'Μπορεί να υπάρχει πιο γρήγορο τρένο από αυτά εδώ.': 'Potrebbe esserci un treno più veloce di questi.',
+  'Δες τις ώρες στην επίσημη σελίδα.': 'Guarda gli orari sulla pagina ufficiale.',
+  'Αυτές οι διαδρομές είναι αργές. Ίσως υπάρχει πιο γρήγορη που δεν την έχουμε.': 'Questi viaggi sono lenti. Forse ce n’è uno più veloce che non abbiamo.',
+  'Οι ώρες έρχονται από ανοιχτά δεδομένα που δημοσιεύουν οι σιδηρόδρομοι και οι χώρες.': 'Gli orari vengono da dati aperti pubblicati dalle ferrovie e dai Paesi.',
+  'Σελίδα της πηγής': 'Pagina della fonte',
+  'Άδεια χρήσης': 'Licenza',
+  'Τα δρομολόγια τα δημοσιεύουν οι σιδηρόδρομοι και οι χώρες. Ο server μας τα ενώνει και βρίσκει τη διαδρομή: μια ώρα μπορεί να έχει αλλάξει μετά την ημερομηνία της πηγής.': 'Gli orari sono pubblicati dalle ferrovie e dai Paesi. Il nostro server li unisce e trova il viaggio: un orario può essere cambiato dopo la data della fonte.',
+  '«Εκτίμηση» γράφουμε όταν το αρχείο το έφτιαξε κάποιος άλλος από τα στοιχεία του σιδηρόδρομου.': 'Scriviamo «stima» quando il file è stato creato da altri a partire dai dati della ferrovia.',
+  'Τι λείπει': 'Che cosa manca',
+  'Σε πολλές χώρες': 'In molti Paesi',
+  'δεν έχουμε αυτόν τον σιδηρόδρομο': 'non abbiamo questa ferrovia',
+  'Οι ώρες έρχονται από τα δρομολόγια που δημοσιεύουν οι σιδηρόδρομοι. Δεν τις γράφει AI. Ελέγχονται μία φορά την εβδομάδα, και κάθε μέρα τις τελευταίες 14.': 'Gli orari vengono da quelli pubblicati dalle ferrovie. Nessuna IA li scrive. Si controllano una volta alla settimana, e ogni giorno negli ultimi 14.',
+  'Δες τι αλλάζει και κατέβασέ τη. Τα δεδομένα σου μένουν.': 'Guarda cosa cambia e scaricala. I tuoi dati restano.',
+  'Οι ώρες των τρένων ενημερώνονται.': 'Gli orari dei treni sono in aggiornamento.',
+  'Βλέπεις τις τελευταίες αποθηκευμένες.': 'Vedi gli ultimi salvati.',
+  'Τελειώνει περίπου:': 'Finisce verso:',
+  'Τώρα έχεις την': 'Ora hai la',
+  'Κατέβασε την ενημέρωση': 'Scarica l’aggiornamento',
+  'Πώς μπαίνει': 'Come si installa',
+  'Πάτα «Ξεκίνα τη λήψη». Ανοίγει ο browser και κατεβαίνει ένα αρχείο': 'Tocca «Avvia il download». Si apre il browser e scarica un file',
+  'Μόλις κατέβει, πάτα πάνω του: στην ειδοποίηση ή στις «Λήψεις».': 'Quando ha finito, tocca il file: nella notifica o in «Download».',
+  'Αν το Android ρωτήσει για εγκατάσταση από αυτή την πηγή, πάτα «Ρυθμίσεις», άναψε τον διακόπτη και γύρνα πίσω. Το ζητά μία φορά.': 'Se Android chiede dell’installazione da questa origine, tocca «Impostazioni», attiva l’interruttore e torna indietro. Lo chiede una volta.',
+  'Πάτα «Ενημέρωση». Αν το Android θέλει να ελέγξει πρώτα την εφαρμογή, άφησέ το.': 'Tocca «Aggiorna». Se Android vuole prima controllare l’app, lascialo fare.',
+  'Ξεκίνα τη λήψη': 'Avvia il download',
+  'Πληροφορία': 'Informazione',
+  'Πρόσεξε': 'Attenzione',
+  'Ό,τι έχεις μένει όπως είναι: ταξίδια, έξοδα, έγγραφα.': 'Tutto quello che hai resta com’è: viaggi, spese, documenti.',
+  'μέσα στο budget': 'nel budget'
 };

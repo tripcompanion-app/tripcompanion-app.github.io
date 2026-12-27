@@ -644,7 +644,7 @@
           A.S.set('tc.hoursown.' + A.curId, o);
           edit = '';
           draw();
-          A.toast(tr('Αποθηκεύτηκε'));
+          A.done(tr('Αποθηκεύτηκε'));
           return true;
         }
       },

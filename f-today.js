@@ -14,6 +14,7 @@
       q = '',
       tourI = 0,
       tourEl = null,
+      tourW = null,
       sw = null;
     const plain = s =>
       A.txt(s || '')
@@ -440,14 +441,20 @@
     ];
     function tour(start = 0) {
       tourI = start;
-      tourEl?.remove();
-      tourEl = document.createElement('div');
-      tourEl.className = 'tour';
-      tourEl.setAttribute('role', 'dialog');
+      tourW?.close('');
+      const me = (tourW = window.TCWin.open({kind: 'info', title: tr('Περιήγηση της εφαρμογής'), cls: 'tour'}));
+      me.stay = true; // (the first screen may still be changing under it)
+      tourEl = me.el;
+      me.onclose = () => {
+        if (tourW === me) tourEl = tourW = null;
+        A.S.set('tc.tour29', true);
+        setTimeout(() => window.TCStart?.ask(), 500);
+      };
       const draw = () => {
         const T = TOUR(),
           [p, h, b] = T[tourI];
-        tourEl.innerHTML = `<div class="tbox"><div class="tslide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}" pathLength="1"/></svg><small>${tourI + 1} / ${T.length}</small><h2>${A.esc(h)}</h2><p>${A.esc(b)}</p></div>
+        tourEl.querySelector('.phead b').textContent = `${tourI + 1} / ${T.length}`;
+        tourEl.querySelector('.wbody').innerHTML = `<div class="tbox"><div class="tslide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}" pathLength="1"/></svg><h2>${A.esc(h)}</h2><p>${A.esc(b)}</p></div>
         <div class="tdots">${T.map((_, i) => `<i class="${i === tourI ? 'on' : ''}"></i>`).join('')}</div>
         <div class="btns"><button class="btn pri" type="button" data-tour="next">${tourI < T.length - 1 ? tr('Επόμενο') : tr('Ξεκίνα')}</button>${tourI ? `<button class="btn" type="button" data-tour="back">${tr('Πίσω')}</button>` : ''}<button class="btn" type="button" data-tour="skip">${tr('Παράλειψη')}</button></div></div>`;
       };
@@ -506,14 +513,8 @@
         if (!b) return;
         if (b.dataset.tour === 'back') return turn(-1);
         if (b.dataset.tour === 'next' && tourI < TOUR().length - 1) return turn(1);
-        A.S.set('tc.tour29', true);
-        tourEl.classList.add('out');
-        const t = tourEl;
-        tourEl = null;
-        setTimeout(() => t.remove(), 300);
-        setTimeout(() => window.TCStart?.ask(), 500);
+        me.close('');
       });
-      document.body.appendChild(tourEl);
     }
     // ---------- the live notification (next train, countdown) and expenses typed into it or the widget
     const NAT = () => (window.Capacitor?.isNativePlatform?.() ? window.TCClock.plug('TCNative') : null);

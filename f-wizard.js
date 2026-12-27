@@ -122,37 +122,7 @@
     };
 
     // ---------- places
-    async function search(text, cc = '') {
-      const base = window.TCCfg?.first('transitous') || 'https://api.transitous.org/api/v1';
-      const r = await TCNet.fetch(`${base}/geocode?text=${encodeURIComponent(text)}&language=${I18N.ui || 'en'}`);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const seen = new Set();
-      return (
-        ((await r.json()) || [])
-          // towns and railway stations, not shops with the same name
-          .filter(x =>
-            x.type === 'PLACE'
-              ? /^(place|city|town|village|locality)/.test(x.category || 'place')
-              : x.type === 'STOP' && /RAIL|LONG|HIGHSPEED/.test((x.modes || ['RAIL']).join())
-          )
-          // (towns of Slovakia come without a country: they count when none is in the right one)
-          .filter((x, i, L) => !cc || x.country === cc || (!x.country && !L.some(y => y.country === cc)))
-          .sort((a, b) => (a.type === 'STOP') - (b.type === 'STOP'))
-          .map(x => {
-            const area = (x.areas || []).find(a => a.adminLevel === 4)?.name || '';
-            let land = '';
-            try {
-              land = x.country ? new Intl.DisplayNames([I18N.ui || 'en'], {type: 'region'}).of(x.country) : '';
-            } catch (e) {}
-            return {name: x.name, area, land, lat: x.lat, lon: x.lon};
-          })
-          .filter(x => {
-            const k = x.name + '|' + x.land + '|' + Math.round(x.lat * 5) + Math.round(x.lon * 5);
-            return !seen.has(k) && seen.add(k);
-          })
-          .slice(0, 4)
-      );
-    }
+    const search = (text, cc = '') => TCServer.find(text, {cc});
     const place = i => (i < 0 ? D.home : D.cities[i]);
     function suggest(i, text) {
       clearTimeout(typing);
@@ -170,7 +140,7 @@
           (x, k) =>
             `<button type="button" data-wzpick="${i}|${k}"><b>${A.esc(x.name)}</b><small>${A.esc([x.area !== x.name ? x.area : '', x.land].filter(Boolean).join(', '))}</small></button>`
         ).join('');
-      }, 350);
+      }, 500);
     }
     // a name typed without choosing a suggestion: its first answer
     async function resolve() {
@@ -208,7 +178,7 @@
         const old = opts[k].L || [];
         opts[k] = {L: old.concat(L.filter(o => !old.some(p => p.dep === o.dep && p.arr === o.arr)))};
       } catch (e) {
-        opts[k] = {L: opts[k].L, err: window.TCNet?.why?.(e) || String(e.message || e)};
+        opts[k] = {L: opts[k].L, err: window.TCNet?.why?.(e) || String(e.message || e), fail: e};
       }
       drawLeg(l);
     }
@@ -217,8 +187,8 @@
       const e = L.find(x => x.est),
         src = [...new Set(L.flatMap(x => (x.src || '').split(', ')).filter(Boolean))].slice(0, 3).join(', ');
       return e
-        ? `<p class="muted"><span class="est">${tr('εκτίμηση')}</span> ${tr('Δεν έχουν δημοσιευτεί ακόμα τα δρομολόγια για αυτή την ημερομηνία.')} ${tr('Αυτές είναι οι ώρες στις')} ${TCTimes.day(e.est)} (${A.esc(src)}, ${tr('μέσω')} Transitous). ${tr('Θα τις ξαναελέγξω όταν βγουν.')}</p>`
-        : `<p class="muted">${A.esc(src || 'Transitous')}${src ? ` (${tr('μέσω')} Transitous)` : ''}, ${tr('έλεγχος')} ${TCTimes.day(A.today())}${L.some(x => x.off) ? ` <span class="est">${tr('εκτίμηση')}</span>` : ''}</p>`;
+        ? `<p class="muted"><span class="est">${tr('εκτίμηση')}</span> ${tr('Δεν έχουν δημοσιευτεί ακόμα τα δρομολόγια για αυτή την ημερομηνία.')} ${tr('Αυτές είναι οι ώρες στις')} ${TCTimes.day(e.est)} ${src ? ` (${A.esc(src)})` : ''}. ${tr('Θα τις ξαναελέγξω όταν βγουν.')}</p>`
+        : `<p class="muted">${A.esc(src || TCServer.host() || tr('Δρομολόγιο'))}${src ? A.esc(TCServer.via()) : ''}, ${tr('έλεγχος')} ${TCTimes.day(A.today())}${L.some(x => x.off) ? ` <span class="est">${tr('εκτίμηση')}</span>` : ''}</p>`;
     }
     function legHtml(l) {
       const g = legOf(l),
@@ -238,6 +208,7 @@
       ${o?.L?.length ? whence(o.L) : ''}
       ${o?.L?.length ? `<div class="wzopts">${o.L.map(row).join('')}</div>${o.L.length < 24 ? `<button type="button" class="lnk" data-wzmore="${A.esc(l.k)}" data-net>${tr('Αργότερα')} ›</button>` : ''}` : ''}
       ${pub && o && !o.busy && !o.L?.length ? `<p class="muted">${o.err ? A.esc(o.err) + ` <button type="button" class="lnk" data-wzagain="${A.esc(l.k)}">${tr('Δοκίμασε ξανά')}</button>` : tr('Δεν βρέθηκε δρομολόγιο για αυτή τη διαδρομή. Γράψε την ώρα αν την ξέρεις.')}</p>` : ''}
+      ${pub && o && !o.busy ? TCServer.note(l.a, l.b, o.L || [], {mode: g.mode, err: o.fail}) : ''}
       ${pub && l.a.lat == null ? `<p class="muted">${tr('Γράψε την ώρα αν την ξέρεις· αλλιώς άφησέ το κενό.')}</p>` : ''}
       <label class="fl"><span>${tr('Ώρα αναχώρησης')}</span><input type="time" data-wz="leg|${A.esc(l.k)}" value="${A.esc(t.replace('~', ''))}"></label>`;
     }
@@ -415,18 +386,16 @@
       }
       A.fitAll?.();
     }
+    let help1 = null;
     function pop(h, t) {
-      A.$('.wzpop')?.remove();
-      const el = document.createElement('div');
-      el.className = 'wzpop';
-      el.innerHTML = `<div role="dialog" aria-label="${A.esc(h)}"><small>${tr('Βήμα')} ${D.i + 1}</small><b>${h}</b><p>${t}</p><button type="button" class="btn pri" data-x>${tr('Κατάλαβα')}</button></div>`;
-      el.addEventListener('click', e => {
-        if (e.target !== el && !e.target.closest('[data-x]')) return;
-        e.stopPropagation();
-        el.classList.add('off');
-        setTimeout(() => el.remove(), A.reduced() ? 0 : 200);
+      help1?.close('');
+      help1 = window.TCWin.open({
+        kind: 'info',
+        title: h,
+        strip: `${tr('Βήμα')} ${D.i + 1}`,
+        cls: 'choose wzpop',
+        html: `<div class="wtxt pad"><h2>${h}</h2><p>${t}</p></div><div class="wact"><button type="button" class="btn pri wide" data-c="" data-x>${tr('Κατάλαβα')}</button></div>`
       });
-      document.body.appendChild(el);
     }
     function go(i) {
       dir = i >= D.i ? 1 : -1;
@@ -672,7 +641,7 @@
       opts = {};
       A.renderAll();
       location.hash = '#today';
-      A.toast(tr('Το ταξίδι είναι έτοιμο'));
+      A.done(tr('Το ταξίδι είναι έτοιμο'));
     }
     // what the traveller decided is not the AI's to change: chosen trains, title, people, pass, budget
     function decided(T, T0) {
@@ -774,7 +743,7 @@
         )
       },
       route(v) {
-        if (v !== 'wizard') A.$('.wzpop')?.remove();
+        if (v !== 'wizard') help1?.close('');
       },
       // the phone's Back: one slide back, then out (the draft stays)
       back(v) {

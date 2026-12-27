@@ -25,12 +25,24 @@
     });
     const total = r => Math.floor(Object.keys(W).reduce((s, k) => s + W[k] * (r[k] || 0), 0) + 1e-6);
     const saved = () => (ready && ready.id === A.curId ? ready : A.S.get('tc.ready.' + A.curId, null));
+    // 100%: green, with a tick that is drawn only the moment it happens
+    function full(e, pc) {
+      const was = e.classList.contains('okt'),
+        yes = pc >= 100;
+      if (was === yes) return;
+      e.classList.toggle('okt', yes);
+      e.parentElement.querySelector('.gtk')?.remove();
+      if (!yes) return;
+      e.insertAdjacentHTML('afterend', A.mark());
+      if (e.dataset.was) window.TCMotion?.tick(e.nextElementSibling);
+    }
     function show(r) {
       ready = {...r, id: A.curId, pc: total(r), ts: TCClock.real()};
       A.S.set('tc.ready.' + A.curId, ready);
       A.$$('[data-ready]').forEach(e => {
         const v = ready.pc + '%';
         if (e.textContent !== v) e.textContent = v;
+        full(e, ready.pc);
       });
       prep?.tell?.();
       paint();
@@ -143,7 +155,7 @@
       paint();
       if (A.view === 'today') A.renderToday();
       if (A.view === 'map') window.TCNear?.dots?.();
-      if (!failed.length) A.toast(`${tr('Έτοιμο χωρίς internet')}: ${ready?.pc ?? 0}%`);
+      if (!failed.length) A.done(`${tr('Έτοιμο χωρίς internet')}: ${ready?.pc ?? 0}%`);
     }
     let failed = [];
     // the first time the map of a trip is opened: get it ready for offline, now that there is internet
@@ -200,11 +212,15 @@
         })
         .join('')}</ul>`;
       }
-      el.querySelector('[data-ready]').textContent = r ? r.pc + '%' : '—';
+      const big = el.querySelector('[data-ready]');
+      big.textContent = r ? r.pc + '%' : '—';
+      if (r) full(big, r.pc);
+      big.dataset.was = 1; // (from now on a change is something that happens in front of the user)
       el.querySelectorAll('[data-part]').forEach(li => {
         const v = r?.[li.dataset.part] || 0;
         li.querySelector('.top span').textContent = v + '%';
         li.querySelector('.bar i').style.width = v + '%';
+        li.classList.toggle('full', v >= 100);
       });
       const wait = (window.TCOnboard?.trains() || []).filter(x => x.w > TCClock.now() && TCOnboard.waits(x)).length,
         w = el.querySelector('#prepwait');

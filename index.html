@@ -358,6 +358,7 @@ body {
  <a class="hb done" id="hdone" href="#today" hidden>Τέλος</a>
 </header>
 <div id="netbar" role="status" hidden></div>
+<div id="mntbar" role="status" hidden></div>
 <div id="instbar" hidden></div>
 <main id="main">
 
@@ -465,6 +466,7 @@ body {
 </section>
 
 <section class="view" id="v-privacy"><div class="hero"><h2>Απόρρητο</h2><p>Τι φεύγει από το κινητό, πότε και για πού.</p></div><div id="privacybody"></div></section>
+<section class="view" id="v-sources"><div class="hero"><h2>Πηγές δρομολογίων</h2><p>Από πού έρχονται οι ώρες, με ποια άδεια και τι λείπει.</p></div><div id="sourcesbody"></div></section>
 <section class="view" id="v-report"><div class="hero"><h2>Κάτι δεν πάει καλά</h2></div><div id="reportbody"></div></section>
 <section class="view" id="v-reports"><div class="hero"><h2>Οι αναφορές μου</h2></div><div id="reportsbody"></div></section>
 <section class="view" id="v-days"><div class="hero"><h2>Οι μέρες σου</h2><p>Διόρθωσε ό,τι θες. Τίποτα δεν γράφεται πριν πατήσεις «Αποθήκευση».</p></div><div id="daysbody"></div></section>
@@ -707,10 +709,15 @@ body {
 <script>(function(){var l;try{l=JSON.parse(localStorage.getItem('tc.lang'))}catch(e){}if(!/^(el|en|es|de|it)$/.test(l))l=(navigator.language||'').slice(0,2).toLowerCase();if(/^(es|de|it)$/.test(l))document.write('<script src="i18n-'+l+'.js"><\/script>')})()</script>
 <script src="i18n.js"></script>
 <script src="f-net.js"></script>
+<script src="sources.js"></script>
+<script src="f-server.js"></script>
 <script src="f-ai.js"></script>
 <script src="f-times.js"></script>
 <script src="f-tripgen.js"></script>
 <script src="f-motion.js"></script>
+<script src="f-win.js"></script>
+<script src="f-update.js"></script>
+<script src="f-maint.js"></script>
 <script src="docs.js"></script>
 <script src="map.js"></script>
 <script src="photos.js"></script>

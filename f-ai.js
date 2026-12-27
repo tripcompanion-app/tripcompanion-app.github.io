@@ -645,7 +645,7 @@
           return;
         }
         await save(p, v);
-        A.toast(tr('Το κλειδί αποθηκεύτηκε'));
+        A.done(tr('Το κλειδί αποθηκεύτηκε'));
         rows = null;
         render();
       });

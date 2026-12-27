@@ -1,7 +1,7 @@
 /* Trip Companion — a whole trip from a few words, as detailed as one planned by hand. One single question to the AI gave a
    short skeleton, so the work is split (window.TCGen.make):
    1 the plan: dates, cities, places to stay, journeys, budget, what to see each day
-   2 real departures for its journeys from Transitous (open timetables), so that the AI does not guess train times
+   2 real departures for its journeys from the open timetables (f-server.js), so that the AI does not guess train times
    3 the days, two at a time, hour by hour with practical advice, meals, map points
    4 the lists, tips, country notes and SOS
    5 a check: days that came out thin are asked for again, once, saying what was missing

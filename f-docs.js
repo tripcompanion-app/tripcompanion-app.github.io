@@ -110,7 +110,7 @@
       save(L);
       editing = last?.id || null;
       render();
-      A.toast(files.length > 1 ? tr('Προστέθηκαν') + ' ' + files.length : tr('Προστέθηκε'));
+      A.done(files.length > 1 ? tr('Προστέθηκαν') + ' ' + files.length : tr('Προστέθηκε'));
     }
     function docsFor(date) {
       return list().filter(d => d.date === date);

@@ -82,7 +82,7 @@
     }
 
     // ---------- backup / restore
-    const SKIP = /^tc\.(gemini|openrouter|groq|bkpass|pin|aicool|aimodels|inst|bkw|bksnooze)$/; // the AI keys stay on this phone only
+    const SKIP = /^tc\.(gemini|openrouter|groq|bkpass|pin|aicool|aimodels|plans|sources|inst|bkw|bksnooze)$/; // the AI keys stay on this phone only
     async function backup(opts) {
       const ls = {};
       for (let i = 0; i < localStorage.length; i++) {
@@ -502,7 +502,7 @@
         if (ds.act === 'bkup') {
           t.disabled = true;
           backup()
-            .then(r => r && A.toast(`${tr('Έτοιμο')} · ${TCFiles.size(r.size)}`))
+            .then(r => r && A.done(`${tr('Έτοιμο')} · ${TCFiles.size(r.size)}`))
             .catch(e => A.toast(e.message || String(e)))
             .finally(() => {
               t.disabled = false;

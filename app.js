@@ -114,35 +114,9 @@
       return n.toFixed(2) + ' ' + CUR;
     }
   };
-  let toastT;
-  function toast(m, act) {
-    let el = $('.toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'toast';
-      el.setAttribute('role', 'status');
-      document.body.appendChild(el);
-    }
-    el.textContent = m;
-    if (act) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = act.label;
-      b.onclick = () => {
-        el.hidden = true;
-        act.run();
-      };
-      el.append(b);
-    }
-    el.hidden = false;
-    clearTimeout(toastT);
-    toastT = setTimeout(
-      () => {
-        el.hidden = true;
-      },
-      act ? 7000 : 2600
-    );
-  }
+  // every window and small message is drawn by f-win.js; toastOk (A.done) = a message with a green tick: it is saved, it is in, it is ready
+  const {choose, sheet, sure, askText, toast} = window.TCWin,
+    toastOk = (m, act) => toast(m, act, 'ok');
 
   // ================= feature modules (www/f-*.js register themselves in window.TCX before this file runs)
   const X = window.TCX || [];
@@ -897,7 +871,9 @@
       : tr('Δεν έχεις ορίσει budget. Βάλε ποσά στις κατηγορίες από την Επεξεργασία.');
     const tb = $('#tripbar');
     tb.style.width = (lim ? Math.min(100, (tot / lim) * 100) : 0) + '%';
-    tb.className = plan && tot > plan ? 'over' : '';
+    const within = !!plan && tot > 0 && tot <= plan;
+    tb.className = plan && tot > plan ? 'over' : within ? 'okb' : '';
+    if (within) $('#tripof').insertAdjacentHTML('beforeend', `<b class="okt in">${window.TCWin.svg('ok', 'gtk')}${tr('μέσα στο budget')}</b>`);
     const cv = $('#cat').value;
     $('#cat').innerHTML = B.cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
     if (cv && catOf(cv)) $('#cat').value = cv;
@@ -1001,9 +977,9 @@
         const done = on.filter(Boolean).length;
         return (
           (g.h || g.w || l.groups.length > 1
-            ? `<div class="grp"><h4>${esc(g.h)}</h4><small>${esc(g.w || done + '/' + g.items.length)}</small></div>`
+            ? `<div class="grp"><h4>${esc(g.h)}</h4><small>${esc(g.w || done + '/' + g.items.length)}${done === g.items.length ? window.TCWin.svg('ok', 'gtk') : ''}</small></div>`
             : '') +
-          `<ul class="chk">${g.items.map((it, k) => `<li><label><input type="checkbox" data-k="${esc(keys[k])}" ${on[k] ? 'checked' : ''}><span>${rich(it.t)}</span></label></li>`).join('')}</ul>`
+          `<ul class="chk">${g.items.map((it, k) => `<li><label><input type="checkbox" data-k="${esc(keys[k])}" ${on[k] ? 'checked' : ''}><svg class="tk" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4.5 12.5l5 5L19.5 7"/></svg><span>${rich(it.t)}</span></label></li>`).join('')}</ul>`
         );
       })
       .join('');
@@ -1205,12 +1181,12 @@
     flush();
     if (kind === 'new') {
       createTrip(norm(j));
-      toast(tr('Το ταξίδι δημιουργήθηκε'));
+      toastOk(tr('Το ταξίδι δημιουργήθηκε'));
     } else {
       T = merge(T, norm(j, true));
       CUR = T.currency;
       saveTrip();
-      toast(tr('Προστέθηκαν στο ταξίδι'));
+      toastOk(tr('Προστέθηκαν στο ταξίδι'));
     }
     if (id !== 'voice') $('#' + id).value = '';
     $('#' + id + '-res').innerHTML = '';
@@ -2687,12 +2663,13 @@ MY PLAN:
   }
   // one step back: closes what is open on top, then the tool, then the tab; false = nothing left (the app may close)
   function closeTop() {
-    const top = $('.cam, .pinbox, .viewer, .wzpop:not(.off), .psheet:not(.off), .phbig, .tour, .bigstamp, .fabink');
+    if (window.TCWin.back()) return true;
+    const top = $('.cam, .viewer, .phbig, .tour, .bigstamp, .fabink');
     if (top) {
       if (top.matches('.bigstamp')) top.remove();
       const x = top.matches('.fabink, .bigstamp')
         ? null
-        : top.querySelector('[data-x], .vx, [data-pclose], .px, [data-tour=skip]');
+        : top.querySelector('[data-x], .vx, .px, [data-tour=skip]');
       if (x) x.click();
       else if (top.isConnected && top.onclick) top.click();
       return true;
@@ -2728,81 +2705,6 @@ MY PLAN:
     return true;
   }
   window.TCBack = back; // the phone's back gesture / button (MainActivity)
-  // a small question at the bottom of the screen; answers with the value of the button, or null
-  function choose(title, text, opts, small = '') {
-    return new Promise(res => {
-      const el = document.createElement('div');
-      el.className = 'psheet choose';
-      el.innerHTML = `<div class="pback" data-c=""></div><div class="pbox" role="dialog" aria-label="${esc(title)}"><div class="phead"><b>${esc(title)}</b><button type="button" class="px" data-c="" data-pclose aria-label="${tr('Κλείσιμο')}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="pad">${small ? `<p class="muted">${esc(small)}</p>` : ''}${text ? `<p>${esc(text)}</p>` : ''}${opts.map(([v, l], i) => `<button type="button" class="btn wide${i ? '' : ' pri'}" data-c="${v}">${esc(l)}</button>`).join('')}</div></div>`;
-      el.onclick = e => {
-        const c = e.target.closest('[data-c]');
-        if (!c) return;
-        e.stopPropagation();
-        document.body.classList.remove('noscroll');
-        el.classList.add('off');
-        setTimeout(() => el.remove(), 220);
-        res(c.dataset.c || null);
-      };
-      document.body.appendChild(el);
-      document.body.classList.add('noscroll');
-      requestAnimationFrame(() => el.classList.add('on'));
-    });
-  }
-  // something to read or a few buttons in a sheet from below, that scrolls; answers {el, close}
-  function sheet(title, html) {
-    const el = document.createElement('div');
-    el.className = 'psheet choose';
-    el.innerHTML = `<div class="pback" data-c></div><div class="pbox" role="dialog" aria-label="${esc(title)}"><div class="phead"><b>${esc(title)}</b><button type="button" class="px" data-c data-pclose aria-label="${tr('Κλείσιμο')}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheetb">${html}</div></div>`;
-    const close = () => {
-      document.body.classList.remove('noscroll');
-      el.classList.add('off');
-      setTimeout(() => el.remove(), 220);
-    };
-    el.onclick = e => {
-      if (!e.target.closest('[data-c]')) return;
-      e.stopPropagation();
-      close();
-    };
-    document.body.appendChild(el);
-    document.body.classList.add('noscroll');
-    requestAnimationFrame(() => el.classList.add('on'));
-    return {el, close};
-  }
-  // «are you sure?» and «type this», in the app's own sheets (never the browser's confirm / prompt)
-  const sure = async (text, yes) =>
-    (await choose(tr('Σίγουρα;'), text, [
-      ['yes', yes || tr('Διαγραφή')],
-      ['', tr('Άκυρο')]
-    ])) === 'yes';
-  function askText(title, type = 'text') {
-    return new Promise(res => {
-      const el = document.createElement('div');
-      el.className = 'psheet choose';
-      el.innerHTML = `<div class="pback" data-c></div><form class="pbox" role="dialog" aria-label="${esc(title)}"><div class="phead"><b>${esc(title)}</b><button type="button" class="px" data-c data-pclose aria-label="${tr('Κλείσιμο')}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="pad"><label class="fl"><span>${esc(title)}</span><input type="${type}" autocomplete="off"></label><button class="btn pri wide">${tr('Συνέχεια')}</button></div></form>`;
-      const end = v => {
-        document.body.classList.remove('noscroll');
-        el.classList.add('off');
-        setTimeout(() => el.remove(), 220);
-        res(v);
-      };
-      el.onclick = e => {
-        if (e.target.closest('[data-c]')) {
-          e.stopPropagation();
-          end('');
-        }
-      };
-      el.querySelector('form').onsubmit = e => {
-        e.preventDefault();
-        end(el.querySelector('input').value);
-      };
-      document.body.appendChild(el);
-      document.body.classList.add('noscroll');
-      requestAnimationFrame(() => {
-        el.classList.add('on');
-        el.querySelector('input').focus();
-      });
-    });
-  }
   // ---- leaving the editor: a trip just started can be dropped, changes to an old one can be undone
   let edNew = null,
     edSnap = null;
@@ -3164,7 +3066,7 @@ MY PLAN:
       }
       TCAI.save('gemini', k);
       $('#gkey').value = '';
-      toast(tr('Το κλειδί αποθηκεύτηκε'));
+      toastOk(tr('Το κλειδί αποθηκεύτηκε'));
       renderAi(location.hash === '#ai-add');
       return;
     }
@@ -3332,8 +3234,11 @@ MY PLAN:
       return;
     }
     if (el.dataset?.k && e.type === 'change') {
-      setCheck(el.dataset.k, el.checked);
+      const k = el.dataset.k,
+        on = el.checked;
+      setCheck(k, on);
       renderLists();
+      if (on) window.TCMotion?.tick([...$$('#lists [data-k]')].find(x => x.dataset.k === k)?.nextElementSibling);
       return;
     }
     if (el.hasAttribute?.('data-haspass') && e.type === 'change') {
@@ -3477,7 +3382,7 @@ MY PLAN:
     $('#amt').value = '';
     $('#memo').value = '';
     hook('expenseSaved', ex);
-    toast(tr('Καταχωρήθηκε'));
+    toastOk(tr('Καταχωρήθηκε'));
   });
   $('#impfile').addEventListener('change', async e => {
     const f = e.target.files?.[0];
@@ -3639,6 +3544,8 @@ MY PLAN:
     back,
     choose,
     sheet,
+    done: toastOk,
+    mark: () => window.TCWin.svg('ok', 'gtk'), // the green tick, always next to a word
     sure,
     askText,
     aiWriting,

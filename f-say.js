@@ -541,7 +541,7 @@ Rules: "t" of add and move stays empty unless the user said an hour. Countries o
       else if (c.st === 'no')
         h = `<div class="btns">${c.again ? btn('redo', tr('Δοκίμασε ξανά'), true) : ''}${c.pick ? btn('topick', tr('Διάλεξε στάση')) : ''}<a class="btn" href="#edit">${tr('Άλλαξέ το μόνος σου')}</a></div>`;
       else if (c.st === 'done')
-        h = `<p><b class="ok">${tr('Εφαρμόστηκε')}</b></p>${c.view ? viewHtml(c.view) : ''}<div class="btns">${C().canUndo(c.id) ? btn('undo', tr('Αναίρεση')) : ''}<a class="btn" href="#check">${tr('Έλεγχος πλάνου')}</a><a class="btn" href="#map">${tr('Χάρτης')}</a></div>`;
+        h = `<p><b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b></p>${c.view ? viewHtml(c.view) : ''}<div class="btns">${C().canUndo(c.id) ? btn('undo', tr('Αναίρεση')) : ''}<a class="btn" href="#check">${tr('Έλεγχος πλάνου')}</a><a class="btn" href="#map">${tr('Χάρτης')}</a></div>`;
       else if (c.st === 'undone') h = `<p class="muted">${tr('Αναιρέθηκε: το ταξίδι είναι όπως πριν.')}</p>`;
       else if (c.st === 'old') h = `<p class="muted">${tr('Δεν εφαρμόστηκε.')}</p>`;
       return `<div class="chg" data-chgk="${k}" data-chgi="${i}">${/ready|done/.test(c.st) ? `<small>${tr('Πριν → μετά')}</small>` : ''}${h}</div>`;
@@ -578,7 +578,7 @@ Rules: "t" of add and move stays empty unless the user said an hour. Countries o
           return redo(H, i, m, c.ops, c.len);
         }
         put({st: 'done'}, tr('Έγινε. Το ταξίδι άλλαξε όπως το είδες.'));
-        A.toast(tr('Το πρόγραμμα άλλαξε'), {label: tr('Αναίρεση'), run: () => back(H, i, c)});
+        A.done(tr('Το πρόγραμμα άλλαξε'), {label: tr('Αναίρεση'), run: () => back(H, i, c)});
       } else if (a === 'undo') back(H, i, c);
       else if (a === 'drop') put({st: 'old', view: null}, tr('Εντάξει, δεν άλλαξα τίποτα.'));
       else if (a === 'redo') redo(H, i, m, c.ops, c.len);
