@@ -8,6 +8,7 @@
     let A,
       cur = '',
       photo = null,
+      of = null, // the trip that the form belongs to
       payer = '',
       forWho = null;
     // ---------- rates (everything relative to EUR)
@@ -155,7 +156,7 @@
     function upConv() {
       const el = document?.getElementById?.('xconv');
       if (!el) return;
-      const a = parseFloat(String(A.$('#amt')?.value || '').replace(',', '.'));
+      const a = TCNum(A.$('#amt')?.value);
       if (cur === A.CUR) {
         el.textContent = '';
         return;
@@ -178,7 +179,7 @@
       const was = btn.textContent;
       btn.textContent = tr('Διαβάζω…');
       try {
-        const blob = await TCFiles.get(photo),
+        const {blob} = await TCFiles.get(photo),
           cats = A.T.budget.cats.map(c => `${c.id}=${c.name}`).join(', ');
         // i18n-off
         const prompt = `This is a photo of a receipt. Return ONLY JSON: {"amount": total paid as a number, "currency": "ISO code like EUR, CHF, CZK", "memo": "shop or what was bought, 2-4 words", "cat": one id from [${cats}]}. Use the final total (with tax), not a subtotal.`;
@@ -199,7 +200,7 @@
         if (j.amount > 0) {
           const a = A.$('#amt');
           if (a) {
-            a.value = String(j.amount).replace('.', (I18N.ui || A.LANG) === 'en' ? '.' : ',');
+            a.value = TCNumText(Math.round(j.amount * 100) / 100);
             a.dispatchEvent(new Event('input', {bubbles: true}));
           }
         }
@@ -226,9 +227,12 @@
     async function takePhoto(camera) {
       const f = (await TCFiles.pick({accept: 'image/*', camera, doc: true}))[0];
       if (!f) return;
-      const b = await TCFiles.shrink(f, 1400, 0.75);
+      const b = await TCFiles.shrink(f, 1400, 0.75).catch(e => TCFiles.sorry([[f, e]]));
+      const fid = b && (await TCFiles.put(b, 'receipt.jpg').catch(() => null));
+      if (!fid) return; // (the photo that was there stays)
       if (photo) TCFiles.del(photo);
-      photo = await TCFiles.put(b, 'receipt.jpg');
+      photo = fid;
+      A.draft();
       renderForm();
     }
     function renderSplit() {
@@ -273,9 +277,27 @@
         addEventListener('online', () => loadFx());
       },
       all() {
-        cur = '';
-        forWho = null;
+        const x = A.S.get('tc.draft.' + A.curId, null)?.x || {};
+        cur = x.cur || '';
+        forWho = x.for || null;
+        if (x.by) payer = x.by;
+        if (of !== A.curId) {
+          // (the receipt of an expense that was not saved yet)
+          of = A.curId;
+          photo = null;
+          if (x.photo)
+            TCFiles.getRaw(x.photo)
+              .then(r => r && of === A.curId && ((photo = x.photo), renderForm()))
+              .catch(() => {});
+        }
+        renderForm();
       },
+      draft: () => ({
+        ...(cur && cur !== A.CUR ? {cur} : {}),
+        ...(people().length >= 2 && payer ? {by: payer} : {}),
+        ...(forWho ? {for: forWho} : {}),
+        ...(photo ? {photo} : {})
+      }),
       money() {
         renderForm();
         renderSplit();
@@ -292,7 +314,7 @@
             return false;
           }
           e.orig = {amt: e.amt, cur, rate: conv(1, cur, A.CUR), on: FX?.date || ''}; // the rate of that day stays with the expense
-          e.amt = Math.round(v * 100) / 100;
+          e.amt = Math.max(0.01, Math.round(v * 100) / 100); // (100 dong are less than a cent, not nothing)
         }
         const P = people();
         if (P.length >= 2) {
@@ -300,12 +322,10 @@
           const fw = forWho && forWho.length ? forWho : P;
           if (fw.length !== P.length) e.for = fw.slice();
         }
-        if (photo) {
-          e.photo = photo;
-          photo = null;
-        }
+        if (photo) e.photo = photo;
       },
       expenseSaved() {
+        photo = null;
         renderForm();
       },
       expenseDeleted(e) {

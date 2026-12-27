@@ -11,7 +11,7 @@
       const J = all();
       if (!e.text && !(e.photos || []).length) delete J[date];
       else J[date] = {...e, ts: TCClock.real()};
-      A.S.set('tc.jr.' + A.curId, J);
+      return A.S.set('tc.jr.' + A.curId, J);
     };
     const entry = date => all()[date] || {text: '', photos: []};
     const plain = s => A.txt(s).replace(/\s+/g, ' ').trim();
@@ -61,12 +61,21 @@
       const files = await TCFiles.pick({accept: 'image/*', multiple: !camera, camera, many: true});
       if (!files.length) return;
       const d = A.T.days[jday],
-        e = entry(d.date);
-      e.photos = e.photos || [];
-      for (const f of files.slice(0, 12))
-        e.photos.push(await TCFiles.put(await TCFiles.shrink(f, 1600, 0.82), f.name || 'photo.jpg'));
-      if (A.$('#jrtext')?.dataset.date === d.date) e.text = A.$('#jrtext').value;
-      put(d.date, e);
+        no = [];
+      for (const f of files.slice(0, 12)) {
+        const b = await TCFiles.shrink(f, 1600, 0.82).catch(x => no.push([f, x]) && null);
+        const fid = b && (await TCFiles.put(b, f.name || 'photo.jpg').catch(() => ''));
+        if (fid === '') break; // (no room: said by TCFiles)
+        if (!fid) continue;
+        // each photo is in the journal as soon as it is kept
+        const e = entry(d.date);
+        if (A.$('#jrtext')?.dataset.date === d.date) e.text = A.$('#jrtext').value;
+        if (!put(d.date, {...e, photos: [...(e.photos || []), fid]})) {
+          TCFiles.del(fid);
+          break;
+        }
+      }
+      TCFiles.sorry(no);
       renderView();
     }
     // ---------- summary picture
@@ -128,7 +137,7 @@
       );
       g.fillStyle = ink;
       g.font = '800 68px Archivo, sans-serif';
-      const words = plain(T.title).split(' ');
+      const words = TCFiles.words(g, plain(T.title), W - 2 * M);
       let line = '',
         y = 170;
       for (const w of words) {
@@ -204,7 +213,9 @@
       let rl = '',
         ry = y + 40;
       const maxY = H - 150;
-      for (const [i, s] of stops.entries()) {
+      for (const [i, s0] of stops.entries()) {
+        // (a name longer than the whole line)
+        const s = g.measureText(s0).width > W - 2 * M ? TCFiles.words(g, s0.replace(/ /g, '\u00a0'), W - 2 * M - 40)[0] + '…' : s0;
         const piece = (i ? ' → ' : '') + s;
         if (g.measureText(rl + piece).width > W - 2 * M) {
           g.fillText(rl, M, ry);
@@ -254,14 +265,10 @@
         document.addEventListener('input', e => {
           if (e.target.id !== 'jrtext') return;
           clearTimeout(saveT);
-          const v = e.target.value,
-            date = e.target.dataset.date;
-          saveT = setTimeout(() => {
-            const x = entry(date);
-            x.text = v.trim() ? v : '';
-            put(date, x);
-          }, 500);
+          saveT = setTimeout(flushText, 500, e.target);
         });
+        // the phone may close the app as soon as it is not on the screen
+        document.addEventListener('visibilitychange', () => document.hidden && saveT && flushText());
       },
       views: {
         journal() {
@@ -346,9 +353,7 @@
         }
         if (ds.act === 'jrtxt') {
           const s = text();
-          if (window.Capacitor?.isNativePlatform?.()) window.Capacitor.Plugins.Share.share({text: s}).catch(() => {});
-          else if (navigator.share) navigator.share({text: s}).catch(() => {});
-          else A.copyText(s).then(ok => A.toast(ok ? tr('Αντιγράφηκε') : ''));
+          TCFiles.shareText(s).then(y => y || A.copyText(s).then(ok => ok && A.toast(tr('Αντιγράφηκε'))));
           return true;
         }
         return false;
@@ -356,10 +361,10 @@
       files: id => Object.values(A.S.get('tc.jr.' + id, {})).flatMap(e => e.photos || []),
       _test: {card, text}
     };
-    function flushText() {
-      const ta = A.$('#jrtext');
+    function flushText(ta = A.$('#jrtext')) {
       if (!ta || !ta.dataset.date) return;
       clearTimeout(saveT);
+      saveT = 0;
       const date = ta.dataset.date,
         x = entry(date);
       x.text = ta.value.trim() ? ta.value : '';

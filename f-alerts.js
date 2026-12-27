@@ -302,6 +302,29 @@
       for (let i = 0; i < ri; i++) if ((A.mins(R[i].t) ?? 0) >= 18 * 60) return m + 1440;
       return m;
     }
+    // the day on which a row really is: 00:40 at the end of a day is already the next one
+    const dateOf = (di, ri) => A.addDays(A.T.days[di].date, Math.floor((minute(di, ri) ?? 0) / 1440));
+    // where the trip is now, or null when no day of it is today: the clock of the app goes by it (TCClock.date)
+    let zn = {};
+    function zoneNow() {
+      const now = TCClock.now(),
+        k = Math.floor(now / 2e4);
+      if (zn.k === k && zn.T === A.T) return zn.z;
+      zn = {k, T: A.T, z: null}; // (also stops a question inside the question)
+      const near = TCClock.day(new Date(now));
+      (A.T?.days || []).some((d, di) => {
+        if (!d.date || Math.abs(A.dayDiff(near, d.date)) > 1) return false;
+        let z = tzOf(di);
+        d.rows.forEach((r, ri) => {
+          const w = when(di, ri);
+          if (w && +w <= now && minute(di, ri) < 1440) z = (isMove(r) && zp(r.to)) || zone(di, ri) || z;
+        });
+        if (!z || +at(d.date, 0, z) > now || +at(A.addDays(d.date, 1), 0, z) <= now) return false;
+        zn.z = z;
+        return true;
+      });
+      return zn.z;
+    }
     // the real moment of a row, or null when it has no time
     function when(di, ri) {
       const m = minute(di, ri);
@@ -647,14 +670,15 @@
       if (!N?.widget || !A.T) return;
       const i0 = Math.max(
         0,
-        A.T.days.findIndex(d => d.date >= A.today())
+        A.T.days.findIndex(d => d.date >= A.addDays(A.today(), -1)) // (a train after midnight belongs to the day before)
       );
       const days = A.T.days.slice(i0, i0 + 4).map((d, k) => ({
         date: d.date,
         n: i0 + k + 1,
         title: plain(d.title || d.route).slice(0, 60),
+        tz: tzOf(i0 + k) || '',
         rows: d.rows
-          .map(r => ({t: A.short(r.t), m: A.mins(r.t), text: plain(r.what).slice(0, 80), move: isMove(r)}))
+          .map((r, ri) => ({at: +(when(i0 + k, ri) || 0), t: A.short(r.t), m: A.mins(r.t), text: plain(r.what).slice(0, 80), move: isMove(r)}))
           .filter(r => r.m != null)
       }));
       const before = A.T.days[0] && A.T.days[0].date > A.today() ? A.dayDiff(A.today(), A.T.days[0].date) : 0;
@@ -662,10 +686,11 @@
         data: JSON.stringify({title: A.T.title, before, total: A.T.days.length, lang: I18N.ui || A.LANG, days})
       }).catch(() => {});
     }
-    window.TCTime = {at: (...x) => at(...x), tzOf: di => tzOf(di), tzAt: (a, o) => tzAt(a, o), zone, when, lands}; // shared with f-next.js (next train)
+    window.TCTime = {at: (...x) => at(...x), tzOf: di => tzOf(di), tzAt: (a, o) => tzAt(a, o), zone, when, dateOf, lands}; // shared with f-next.js (next train)
     return {
       init(api) {
         A = api;
+        TCClock.zone(zoneNow);
         ensureChannel(); // (a notification for a channel that does not exist is dropped by Android without a word)
         clearInterval(tick);
         tick = setInterval(() => {
@@ -725,10 +750,13 @@
         const N = NAT(),
           wk = A.mins(d.wake),
           clock = A.$('#today .clock');
-        if (!N?.alarm || wk == null || !clock || d.date < A.today()) return;
+        if (!N?.alarm || wk == null || !clock) return;
+        // the clock of the phone knows an hour, not a day: only what rings within 24 hours, in the phone's own hour
+        const w = +at(d.date, wk, tzOf(di));
+        if (w <= TCClock.now() || w > TCClock.now() + 864e5) return;
         clock.insertAdjacentHTML(
           'afterend',
-          `<div class="pad" style="padding-top:0"><button class="btn small" type="button" data-alarm="${wk}" data-alabel="${A.esc(plain(d.title || d.route).slice(0, 40))}">${tr('Βάλε ξυπνητήρι')} ${A.pad(Math.floor(wk / 60))}:${A.pad(wk % 60)}</button></div>`
+          `<div class="pad" style="padding-top:0"><button class="btn small" type="button" data-alarm="${w}" data-alabel="${A.esc(plain(d.title || d.route).slice(0, 40))}">${tr('Βάλε ξυπνητήρι')} ${A.pad(Math.floor(wk / 60))}:${A.pad(wk % 60)}</button></div>`
         );
       },
       all() {
@@ -741,7 +769,8 @@
       },
       click(t, ds) {
         if (ds.alarm) {
-          const m = +ds.alarm;
+          const w = new Date(+ds.alarm),
+            m = w.getHours() * 60 + w.getMinutes();
           NAT()
             .alarm({hour: Math.floor(m / 60), minute: m % 60, message: `${tr('Ταξίδι')}: ${ds.alabel || ''}`})
             .then(() => A.done(tr('Το ξυπνητήρι μπήκε στο ρολόι')))

@@ -1281,7 +1281,30 @@
       Object.assign(A.T, A.norm(N));
     }
     function apply(cid) {
-      A.flush?.();
+      let r;
+      if (A.atomic(() => (r = write(cid)))) {
+        if (typeof r === 'string') return r;
+        remember(r);
+        A.renderAll();
+        setTimeout(() => A.lines?.(), 50);
+        return 'ok';
+      }
+      A.renderAll();
+      throw no(tr('Δεν χωράει άλλο στη μνήμη της εφαρμογής') + '. ' + tr('Δεν άλλαξε τίποτα.'));
+    }
+    // what «Αναίρεση» needs, kept when the change is in (the oldest ones make room)
+    function remember(u) {
+      const U = [...A.S.get('tc.chgundo.' + A.curId, []), u].slice(-3);
+      while (U.length) {
+        try {
+          localStorage.setItem('tc.chgundo.' + A.curId, JSON.stringify(U));
+          break;
+        } catch (e) {
+          U.shift();
+        }
+      }
+    }
+    function write(cid) {
       const id = A.curId,
         C = A.S.get('tc.chg.' + id, null);
       if (!C || C.id !== cid || C.base !== sig(A.norm(cp(A.T)))) return 'stale';
@@ -1298,40 +1321,22 @@
           if (g && !g.approx) Object.assign(r, {geom: g.geom, approx: false, from: g.from, to: g.to});
         })
       );
-      try {
-        if (Object.keys(D).length) shift(id, D);
-        if (C.stayMap?.length) {
-          const X = A.S.get('tc.near.' + id, null);
-          if (X) A.S.set('tc.near.' + id, Object.fromEntries(Object.entries(X).filter(([i]) => C.stayMap[i] != null).map(([i, v]) => [C.stayMap[i], v])));
-        }
-        swap(C.N);
-        rekey(id, A.T, Object.keys(D).length > 0);
-        localStorage.setItem('tc.trip.' + id, JSON.stringify(A.T)); // full memory is told here, before anything is lost
-      } catch (e) {
-        keys.forEach(k => back(k, was[k]));
-        swap(T);
-        A.reload();
-        throw no(tr('Δεν χωράει άλλο στη μνήμη της εφαρμογής') + '. ' + tr('Δεν άλλαξε τίποτα.'));
+      if (Object.keys(D).length) shift(id, D);
+      if (C.stayMap?.length) {
+        const X = A.S.get('tc.near.' + id, null);
+        if (X) A.S.set('tc.near.' + id, Object.fromEntries(Object.entries(X).filter(([i]) => C.stayMap[i] != null).map(([i, v]) => [C.stayMap[i], v])));
       }
+      swap(C.N);
+      rekey(id, A.T, Object.keys(D).length > 0);
+      A.S.set('tc.trip.' + id, A.T);
       const side = {};
       keys.forEach(k => {
         if (k !== 'tc.trip.' + id && raw(k) !== was[k]) side[k] = [was[k], raw(k)];
       });
-      const U = [...A.S.get('tc.chgundo.' + id, []), {id: C.id, T, after: sig(A.T), side, D}].slice(-3);
-      while (U.length) {
-        try {
-          localStorage.setItem('tc.chgundo.' + id, JSON.stringify(U));
-          break;
-        } catch (e) {
-          U.shift();
-        }
-      }
       A.S.del('tc.chg.' + id);
       A.reload();
       A.saveTrip();
-      A.renderAll();
-      setTimeout(() => A.lines?.(), 50);
-      return 'ok';
+      return {id: C.id, T, after: sig(A.T), side, D};
     }
     const last = () => A.S.get('tc.chgundo.' + A.curId, []).at(-1) || null;
     const canUndo = cid => last()?.id === cid;

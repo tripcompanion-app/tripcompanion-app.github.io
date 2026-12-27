@@ -22,10 +22,10 @@
         .trim();
     // «~€25», «25 €», «€12,50» → 25, 25, 12.5
     function price(t) {
-      const m = /(?:€|EUR|£|\$|CHF)\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR|ευρώ|£|CHF)/i.exec(
+      const m = /(?:€|EUR|£|\$|CHF)\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:€|EUR|ευρώ|£|CHF)/i.exec(
         plain(t)
       );
-      return m ? parseFloat((m[1] || m[2]).replace(',', '.')) : 0;
+      return m ? TCNum(m[1] || m[2]) || 0 : 0;
     }
     const STAY = /^stay$|διαμον|accommod|lodging|hotel|alojam|unterkunft|alloggi/i,
       MOVE = /^move$|μεταφ|μετακ|transport|transp|trasport/i;
@@ -406,6 +406,7 @@
               }
             ];
             A.renderMoney();
+            if (!A.exp.some(q => q.id === id)) return true; // (no room: it was said)
             A.done(tr('Μπήκε στα έξοδα'), {
               label: tr('Αναίρεση'),
               run: () => {

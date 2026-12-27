@@ -316,7 +316,7 @@
         photo: photo || '',
         ts: TCClock.now()
       });
-      A.S.set('tc.delays.' + A.curId, L);
+      if (!A.S.set('tc.delays.' + A.curId, L)) return;
       A.done(tr('Καταγράφηκε'));
       render();
     }
@@ -327,10 +327,12 @@
       <div class="btns"><button class="btn small" type="button" data-act="pblogcopy">${tr('Αντιγραφή για τη φόρμα')}</button><a class="btn small" href="https://www.interrail.eu/en/support" target="_blank" rel="noopener" data-net>${tr('Φόρμα αποζημίωσης')}</a></div></div>`;
     }
     function applyPlan(x, P) {
-      A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
-      const d = A.T.days.find(y => y.date === x.d.date);
-      d.rows = P.rows;
-      A.saveTrip();
+      const ok = A.atomic(() => {
+        A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
+        A.T.days.find(y => y.date === x.d.date).rows = P.rows;
+        A.saveTrip();
+      });
+      if (!ok) return;
       A.renderAll();
       A.done(tr('Το πρόγραμμα άλλαξε'));
       st.applied = true;
@@ -502,8 +504,9 @@
         if (ds.act === 'pblogcam') {
           TCFiles.pick({accept: 'image/*', camera: true}).then(async f => {
             if (!f[0]) return;
-            const fid = await TCFiles.put(await TCFiles.shrink(f[0], 1600, 0.8), 'delay.jpg');
-            logDelay(fid);
+            const b = await TCFiles.shrink(f[0], 1600, 0.8).catch(e => TCFiles.sorry([[f[0], e]]));
+            const fid = b && (await TCFiles.put(b, 'delay.jpg').catch(() => null));
+            if (fid) logDelay(fid);
           });
           return true;
         }

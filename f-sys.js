@@ -421,7 +421,7 @@ window.TCPlat = (() => {
     click(t, ds) {
       if (ds.act === 'svcall') {
         Object.keys(DEF)
-          .filter(n => !['gemini', 'groq'].includes(n))
+          .filter(n => !['gemini', 'groq'].includes(n) && st[n] !== 'busy') // (one question each, however often it is tapped)
           .forEach(n => {
             st[n] = 'busy';
             probe(n).then(r => {

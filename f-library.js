@@ -131,7 +131,7 @@
       ]);
       try {
         const T = shift(await TCNet.run(it.title, () => tripFile(it), {retry: () => add(id, start)}), start);
-        A.createTrip(A.norm(T));
+        if (!A.createTrip(A.norm(T))) return;
         A.done(tr('Το ταξίδι μπήκε στα ταξίδια σου'));
         open = null;
         location.hash = '#today';

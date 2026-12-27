@@ -82,7 +82,7 @@
       };
     }
     // ---------- merging what a friend sent
-    // quiet: came by live sync — no change of screen, no message, no undo step
+    // quiet: came by live sync — no change of screen, no message, no undo step. true = everything of it is in
     async function receive(src, quiet) {
       let P;
       try {
@@ -102,12 +102,31 @@
           A.toast(tr('Δεν έχεις αυτό το ταξίδι ακόμα: ζήτα από τον φίλο σου να σου στείλει το αρχείο με το ταξίδι.'));
           return;
         }
-        A.createTrip(A.norm(P.trip));
-        id = A.curId;
+        id = A.createTrip(A.norm(P.trip));
+        if (!id) return;
         A.S.set(K('gid', id), P.gid);
         A.S.set(K('tsave', id), P.tsave || TCClock.real());
       } else if (id !== A.curId) A.openTrip(id);
       const before = {trip: JSON.stringify(A.T), exp: JSON.stringify(A.exp), del: JSON.stringify(dels())};
+      let r;
+      if (!A.atomic(() => (r = mix(P)))) return; // nothing came in half, and it was said
+      const {added, removed, planned} = r;
+      if (quiet) {
+        A.renderAll();
+        render();
+        return true;
+      }
+      A.S.set('tc.gundo', before);
+      A.renderAll();
+      location.hash = '#group';
+      render();
+      A.toast(
+        `${tr('Συγχρονίστηκε')}: +${added} ${trn(added, tr('έξοδο'), tr('έξοδα'))}${removed ? `, −${removed}` : ''}${planned ? ' · ' + tr('νέο πρόγραμμα') : ''}`
+      );
+      return true;
+    }
+    // everything of one packet, written together
+    function mix(P) {
       const myDel = new Set(dels()),
         theirDel = new Set(P.del || []);
       let added = 0,
@@ -175,18 +194,7 @@
         A.S.set(K('jrx'), X);
       }
       A.S.set(K('gsync'), last);
-      if (quiet) {
-        A.renderAll();
-        render();
-        return;
-      }
-      A.S.set('tc.gundo', before);
-      A.renderAll();
-      location.hash = '#group';
-      render();
-      A.toast(
-        `${tr('Συγχρονίστηκε')}: +${added} ${trn(added, tr('έξοδο'), tr('έξοδα'))}${removed ? `, −${removed}` : ''}${planned ? ' · ' + tr('νέο πρόγραμμα') : ''}`
-      );
+      return {added, removed, planned};
     }
     function undo() {
       const b = A.S.get('tc.gundo', null);
@@ -248,7 +256,7 @@
       // no camera for the page: a photo from the phone's own
       const p = (await TCFiles.pick({accept: 'image/*', camera: true}))[0];
       if (!p) return;
-      const t = await window.TCCam.fromImage(p);
+      const t = await window.TCCam.fromImage(p).catch(() => null);
       if (!t) A.toast(tr('Δεν διαβάστηκε ο κωδικός. Φωτογράφισε πιο κοντά, χωρίς αντανάκλαση.'));
       else {
         const r = await part(t);
@@ -478,11 +486,8 @@
           return true;
         }
         if (ds.act === 'gbill') {
-          const s = bill(),
-            C = window.Capacitor;
-          if (C?.isNativePlatform?.()) C.Plugins.Share.share({text: s}).catch(() => {});
-          else if (navigator.share) navigator.share({text: s}).catch(() => {});
-          else A.copyText(s).then(ok => A.toast(ok ? tr('Αντιγράφηκε') : ''));
+          const s = bill();
+          TCFiles.shareText(s).then(y => y || A.copyText(s).then(ok => ok && A.toast(tr('Αντιγράφηκε'))));
           return true;
         }
         return false;

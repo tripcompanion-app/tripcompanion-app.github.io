@@ -140,9 +140,6 @@
     'Schreib in eigenen Worten, wohin und wann du reisen willst, ein Satz genügt. Die KI macht daraus eine Reise, kostenlos.',
   'Χωρίς AI μπορώ να φτιάξω ένα πρόχειρο από όσα έγραψες, ή φτιάξ’ το βήμα βήμα.':
     'Ohne KI kann ich aus deinem Text einen Entwurf machen, oder du baust die Reise Schritt für Schritt.',
-  'Δεν κατάλαβα πού θέλεις να πας. Γράψε τουλάχιστον μία πόλη.':
-    'Ich habe nicht verstanden, wohin du willst. Schreib mindestens eine Stadt.',
-  'Δες αν κατάλαβα σωστά και συνέχισε.': 'Prüf, ob ich es richtig verstanden habe, und mach weiter.',
   'Διάλεξε μέρα αναχώρησης και συνέχισε.': 'Wähle den Abreisetag und mach weiter.',
   'Βοηθώ μόνο με το ταξίδι σου: πρόγραμμα, μετακινήσεις, φαγητό, καιρό, έξοδα και ό,τι χρειαστείς στον δρόμο.':
     'Ich helfe nur bei deiner Reise: Plan, Verkehr, Essen, Wetter, Ausgaben und alles, was du unterwegs brauchst.',
@@ -3026,5 +3023,27 @@
   'Πληροφορία': 'Hinweis',
   'Πρόσεξε': 'Achtung',
   'Ό,τι έχεις μένει όπως είναι: ταξίδια, έξοδα, έγγραφα.': 'Alles, was du hast, bleibt, wie es ist: Reisen, Ausgaben, Dokumente.',
-  'μέσα στο budget': 'im Budget'
+  'μέσα στο budget': 'im Budget',
+  'Ίσως χρειαστεί ανταπόκριση: έλεγξέ το πριν κλείσεις εισιτήριο.': 'Vielleicht musst du umsteigen: Prüfe es, bevor du ein Ticket buchst.',
+  'Ό,τι κατέβηκε έμεινε· πάτα ξανά «Κατέβασε» όταν συνδεθείς και συνεχίζει από εκεί.': 'Was geladen wurde, bleibt; tippe wieder auf „Herunterladen“, wenn du verbunden bist, dann geht es dort weiter.',
+  'Αν συνεχίσεις, θα λείπουν. Ό,τι έχεις τώρα δεν άλλαξε ακόμα.': 'Wenn du weitermachst, fehlen sie. Was du jetzt hast, ist noch unverändert.',
+  'Από την ειδοποίηση δεν γράφτηκε, γιατί δεν βρέθηκε ποσό:': 'Aus der Benachrichtigung nicht gespeichert, weil kein Betrag gefunden wurde:',
+  'Γράψε ένα ποσό μεγαλύτερο από το 0.': 'Gib einen Betrag über 0 ein.',
+  'Δεν αποθηκεύτηκε: γέμισε η μνήμη της εφαρμογής. Σβήσε ένα παλιό ταξίδι για να κάνεις χώρο.': 'Nicht gespeichert: Der Speicher der App ist voll. Lösche eine alte Reise, um Platz zu schaffen.',
+  'Δεν μπήκαν {n} φωτογραφίες': '{n} Fotos wurden nicht hinzugefügt',
+  'Δεν μπήκε {n} φωτογραφία': '{n} Foto wurde nicht hinzugefügt',
+  'Διάλεξε άλλη, ή φωτογράφισε ξανά.': 'Wähle ein anderes oder fotografiere noch einmal.',
+  'Η απάντηση κόπηκε στη μέση ή δεν διαβάζεται. Δοκίμασε ξανά.': 'Die Antwort wurde abgeschnitten oder ist nicht lesbar. Versuche es noch einmal.',
+  'Η επαναφορά δεν έγινε. Όλα είναι όπως πριν.': 'Die Wiederherstellung wurde nicht ausgeführt. Alles ist wie vorher.',
+  'Η φωτογραφία δεν διαβάζεται.': 'Das Foto ist nicht lesbar.',
+  'Η φωτογραφία είναι σε μορφή HEIC (iPhone) και δεν ανοίγει σε αυτό το κινητό.': 'Das Foto ist im HEIC-Format (iPhone) und lässt sich auf diesem Handy nicht öffnen.',
+  'Κόπηκε το internet στο': 'Das Internet brach ab bei',
+  'Κόπηκε το internet· όταν ξανασυνδεθείς, συνέχισε από εκεί που σταμάτησε.': 'Das Internet brach ab; wenn du wieder verbunden bist, mach dort weiter, wo es aufgehört hat.',
+  'Στο iPhone άνοιξέ την και κάνε στιγμιότυπο οθόνης, ή στείλ’ την ως JPEG, και διάλεξε εκείνη.': 'Öffne es auf dem iPhone und mach einen Screenshot, oder sende es als JPEG, und wähle dieses.',
+  'Συνέχισε χωρίς αυτά': 'Ohne sie weitermachen',
+  'Το AI δεν πρόλαβε να τελειώσει το ταξίδι. Πάτα «Φτιάξε το ταξίδι» και συνεχίζει από εκεί που έμεινε.': 'Die KI ist mit der Reise nicht fertig geworden. Tippe auf „Reise erstellen“, dann macht sie dort weiter.',
+  'Το αρχείο είναι κομμένο: λείπει το τέλος του. Κατέβασέ το ή ζήτησέ το ξανά. Δεν άλλαξε τίποτα.': 'Die Datei ist abgeschnitten: Das Ende fehlt. Lade sie noch einmal herunter oder bitte erneut darum. Es hat sich nichts geändert.',
+  'Το ποσό είναι πολύ μεγάλο. Έλεγξέ το.': 'Der Betrag ist zu groß. Prüfe ihn.',
+  'Δες αν κατάλαβα σωστά και συνέχισε.': 'Sieh nach, ob ich es richtig verstanden habe, und mach weiter.',
+  'Δεν κατάλαβα πού θέλεις να πας. Γράψε τουλάχιστον μία πόλη.': 'Ich habe nicht verstanden, wohin du möchtest. Schreib mindestens eine Stadt.'
 };

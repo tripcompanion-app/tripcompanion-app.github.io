@@ -594,6 +594,13 @@
     function applySnap(x) {
       const s = snapTimes(x);
       if (!s) return;
+      if (!A.atomic(() => writeSnap(x, s))) return;
+      A.renderAll();
+      sel = null;
+      render();
+      A.done(tr('Οι ώρες μπήκαν στο πρόγραμμα'));
+    }
+    function writeSnap(x, s) {
       A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
       const d = A.T.days[x.di],
         r = d.rows[x.ri];
@@ -606,10 +613,6 @@
       }
       d.rows.sort((a, b) => (A.mins(a.t) ?? 9999) - (A.mins(b.t) ?? 9999));
       A.saveTrip();
-      A.renderAll();
-      sel = null;
-      render();
-      A.done(tr('Οι ώρες μπήκαν στο πρόγραμμα'));
     }
     // a small drawing of the line: path, stops, and you
     function miniMap(x, P) {

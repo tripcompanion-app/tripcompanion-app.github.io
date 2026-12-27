@@ -182,7 +182,7 @@
           c.later.push([P, k, s]);
           return;
         }
-        await window.TCGroup.receive(P, true);
+        if (!(await window.TCGroup.receive(P, true))) return;
         c.id = A.curId;
         A.S.set(K(c.id), {key: c.key, sk: c.sk, seen: {}, last: null, sent: {t: A.S.get('tc.tsave.' + c.id, 0)}});
         wait = null;
@@ -191,7 +191,7 @@
         for (const [p, kk, ss] of c.later.splice(0)) await apply(c, p, kk, ss);
       } else {
         if (A.curId !== c.id) return;
-        await window.TCGroup.receive(P, true);
+        if (!(await window.TCGroup.receive(P, true))) return; // (it will be asked for again)
       }
       const g = G(c.id) || {},
         ts = A.S.get('tc.tsave.' + c.id, 0);
@@ -432,9 +432,8 @@
             else window.TCGroup.render();
           },
           glshare: () => {
-            const text = `${tr('Έλα στο ταξίδι μας')} «${A.T.title}»: ${tr('αντίγραψε όλο το μήνυμα και στην εφαρμογή Trip Companion άνοιξε Παρέα → Έχω πρόσκληση.')}\n${code()}`,
-              C = window.Capacitor;
-            if (C?.isNativePlatform?.()) C.Plugins.Share.share({text}).catch(() => {});
+            const text = `${tr('Έλα στο ταξίδι μας')} «${A.T.title}»: ${tr('αντίγραψε όλο το μήνυμα και στην εφαρμογή Trip Companion άνοιξε Παρέα → Έχω πρόσκληση.')}\n${code()}`;
+            if (window.Capacitor?.isNativePlatform?.()) TCFiles.shareText(text);
             else A.copyText(text).then(ok => ok && A.toast(tr('Αντιγράφηκε')));
           },
           gloff: () => leave()

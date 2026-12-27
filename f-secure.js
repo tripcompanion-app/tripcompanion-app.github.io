@@ -362,7 +362,7 @@
       // a copy that left the phone (shared / saved elsewhere) in the last 3 days?
       const cur = get('tc.cur', null),
         T = cur && get('tc.trip.' + cur, null),
-        td = TCClock.realDate().toISOString().slice(0, 10);
+        td = TCClock.day(TCClock.realDate());
       if (!T?.days?.length || td < T.days[0].date || td > T.days[T.days.length - 1].date) return ''; // only while travelling
       const last = get('tc.lastbackup', 0),
         trips = 1;

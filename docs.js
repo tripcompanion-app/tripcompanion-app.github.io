@@ -581,7 +581,7 @@ window.TCDocs = (() => {
         name.push(w.replace(/[.!?]+$/, ''));
       });
     close(0);
-    if (!start) start = addD(TCClock.realDate().toISOString().slice(0, 10), 30);
+    if (!start) start = addD(TCClock.day(TCClock.realDate()), 30);
     const total = end ? diff(start, end) + 1 : Math.max(cities.reduce((n, c) => n + (c.nights || 1), 0) + 1, 1);
     const known = cities.reduce((n, c) => n + (c.nights || 0), 0),
       unknown = cities.filter(c => !c.nights).length;

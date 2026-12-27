@@ -81,7 +81,7 @@
       /(?:coach|car\b|wagen|voiture|coche|carrozza|vagone|βαγ[όο]νι)\s*(?:no\.?|nr\.?|n[º°]|:)?\s*(\d{1,3})/i;
     const SEAT =
       /(?:seat|sitzplatz|platz|place|plaza|asiento|posto|θ[έε]ση)\s*(?:no\.?|nr\.?|n[º°]|:)?\s*(\d{1,3}[A-F]?)\b/i;
-    const PRICE = /(?:€\s?(\d{1,4}[.,]\d{2})|(\d{1,4}[.,]\d{2})\s?(?:€|EUR\b))/;
+    const PRICE = /(?:€\s?(\d[\d.,]*[.,]\d{2})|(\d[\d.,]*[.,]\d{2})\s?(?:€|EUR\b))/;
     const KEYW =
       /\b(dep(?:art(?:ure|s)?)?|arr(?:iv(?:al|e|ée)?)?|abfahrt|ankunft|ab|an|salida|llegada|d[ée]part|arriv[ée]e|partenza|arrivo|from|to|von|nach|de|desde|hasta|da|per|αναχ[ώω]ρηση|[άα]φιξη|από|προς|gleis|platform|track|v[ií]a|voie|binario|time|ora|hora|heure)\b\.?:?/gi;
 
@@ -114,7 +114,7 @@
       res.coach = COACH.exec(all)?.[1] || '';
       res.seat = SEAT.exec(all)?.[1] || '';
       const p = PRICE.exec(all);
-      res.price = p ? parseFloat((p[1] || p[2]).replace(',', '.')) : null;
+      res.price = p ? TCNum(p[1] || p[2]) : null;
       // events: a time with a place on the same line (or the next line when the line is only a time)
       let date = '',
         ev = [],
@@ -233,6 +233,15 @@ One leg per train (a change of trains = two legs). Use the local times printed o
       render();
       try {
         let text = st.text;
+        // a photo becomes one that opens everywhere, before it is read or kept (an iPhone's HEIC does not)
+        if (st.file && ((await TCFiles.kindOf(st.file)) || /^image\//.test(st.file.type))) {
+          const b = await TCFiles.shrink(st.file, 2000, 0.85).catch(e => (TCFiles.sorry([[st.file, e]]), null));
+          if (!b) {
+            st = {...st, file: null, saved: null};
+            return;
+          }
+          if (b !== st.file) st.file = new File([b], (st.file.name || 'photo').replace(/\.\w+$/, '') + '.jpg', {type: b.type});
+        }
         if (st.file && !/^image\//.test(st.file.type)) text = (await TCDocs.extract(st.file)).text;
         st.text = text || '';
         const useAI = st.ai && A.gkey() && navigator.onLine;
@@ -268,8 +277,17 @@ One leg per train (a change of trains = two legs). Use the local times printed o
     }
     // ---------- into the trip
     function apply() {
+      if (!st.res || st.applied) return;
+      let to = null;
+      if (!A.atomic(() => (to = write()))) return; // nothing changed, and it was said
+      keepFile(to);
+      A.renderAll();
+      st.applied = true;
+      render();
+      A.done(tr('Η κράτηση μπήκε στο ταξίδι'));
+    }
+    function write() {
       const R = st.res;
-      if (!R) return;
       A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
       const extra = [
         R.coach ? `${tr('Βαγόνι')} ${R.coach}` : '',
@@ -320,7 +338,10 @@ One leg per train (a change of trains = two legs). Use the local times printed o
           note: [extra, R.price != null ? `${R.price} €` : ''].filter(Boolean).join(' · ')
         });
       A.saveTrip();
-      // the file into the documents wallet, on that day
+      return {firstDate, title: `${L0?.train || tr('Εισιτήριο')} ${L0?.from || ''} → ${Ln?.to || ''}`.trim()};
+    }
+    // the file into the documents wallet, on that day
+    function keepFile({firstDate, title}) {
       if (st.file && !st.saved) {
         (async () => {
           const b = await TCFiles.shrink(st.file),
@@ -329,22 +350,18 @@ One leg per train (a change of trains = two legs). Use the local times printed o
           L.push({
             id: fid,
             name: st.file.name || 'ticket',
-            title: `${L0?.train || tr('Εισιτήριο')} ${L0?.from || ''} → ${Ln?.to || ''}`.trim(),
+            title,
             kind: 'ticket',
             date: firstDate,
             type: b.type,
             size: b.size,
             ts: TCClock.real()
           });
-          A.S.set('tc.docs.' + A.curId, L);
+          if (!A.S.set('tc.docs.' + A.curId, L)) return TCFiles.del(fid);
           st.saved = fid;
           A.renderToday();
-        })();
+        })().catch(() => {}); // (said by TCFiles)
       }
-      A.renderAll();
-      st.applied = true;
-      render();
-      A.done(tr('Η κράτηση μπήκε στο ταξίδι'));
     }
     function undo() {
       const b = A.S.get('tc.undo.' + A.curId, null);

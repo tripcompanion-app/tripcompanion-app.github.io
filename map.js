@@ -587,14 +587,14 @@ window.TCMap = (() => {
           } else fail++;
         } catch (e) {
           fail++;
-          if (!navigator.onLine) my.stop = true;
+          if (!navigator.onLine) my.stop = my.cut = true;
         }
         done++;
         if (done % 8 === 0 || done === jobs.length) onProgress?.(done, jobs.length, bytes);
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    return {done, total: jobs.length, bytes, fail, aborted: my.stop};
+    return {done, total: jobs.length, bytes, fail, aborted: my.stop, cut: !!my.cut};
   }
   // ---------- what a kept tile of the map says about a place: the same OpenStreetMap, without asking any other server
   // a small reader of vector tiles (protobuf): the points of one layer, x and y from 0 to 1 inside the tile

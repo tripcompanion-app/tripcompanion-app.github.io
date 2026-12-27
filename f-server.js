@@ -44,7 +44,8 @@ window.TCServer = (() => {
   const via = () => (host() ? ` (${tr('μέσω')} ${host()})` : '');
 
   // ---------- one question
-  let till = 0; // no answer a moment ago: until then it is not asked again
+  let till = 0, // no answer a moment ago: until then it is not asked again
+    busy = null; // (and what the free service had said: over its limit, or in trouble)
   const down = why => Object.assign(new Error(why || tr('Τα δρομολόγια δεν απαντούν τώρα.')), {down: true});
   const win = () => get('tc.timeswin', null);
   async function ask(path, {gb = false} = {}) {
@@ -53,7 +54,7 @@ window.TCServer = (() => {
       if (!base()) throw down();
     }
     const mine = own();
-    if (mine && performance.now() < till) throw down();
+    if (performance.now() < till) throw mine ? down() : busy;
     const root = gb ? base().replace(/\/api\/v1$/, '/gb/api/v1') : base();
     let r;
     try {
@@ -61,13 +62,16 @@ window.TCServer = (() => {
     } catch (e) {
       if (mine && navigator.onLine !== false) till = performance.now() + 30000;
       if (navigator.onLine !== false) window.TCMaint?.ask();
-      throw Object.assign(e instanceof Error ? e : new Error(String(e?.message || e)), {down: true});
+      throw Object.assign(e instanceof Error ? e : Object.assign(new Error(String(e?.message || e)), {name: e?.name || 'Error'}), {down: true});
     }
     if (r.ok) {
       // an answer for a day that was not out yet: it is out now
       const d = /[?&]time=(\d{4}-\d\d-\d\d)/.exec(path)?.[1];
       if (d && win() && d >= win().to) localStorage.removeItem('tc.timeswin');
-      return r.json();
+      // a Wi-Fi that wants a tap first answers with its own page
+      return r.json().catch(() => {
+        throw down();
+      });
     }
     const said = await (r.text ? r.text() : Promise.resolve('')).catch(() => ''),
       m = /timetable window \[(\d{4}-\d\d-\d\d)[^,]*, *(\d{4}-\d\d-\d\d)/.exec(said);
@@ -83,7 +87,13 @@ window.TCServer = (() => {
     const sick = r.status === 429 || r.status >= 500;
     if (sick && mine) till = performance.now() + 30000;
     if (sick) window.TCMaint?.ask();
-    throw Object.assign(new Error('HTTP ' + r.status), {status: r.status, down: sick});
+    const e = Object.assign(new Error('HTTP ' + r.status), {status: r.status, down: sick});
+    // the free service too is left alone for as long as it asks (half a minute to five)
+    if (!mine && (r.status === 429 || r.status === 503)) {
+      busy = e;
+      till = performance.now() + Math.min(300, Math.max(30, +r.headers?.get?.('retry-after') || 60)) * 1000;
+    }
+    throw e;
   }
 
   // ---------- journeys

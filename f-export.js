@@ -132,7 +132,7 @@
       const wrap = (s, w) => {
         const o = [];
         let l = '';
-        for (const word of s.split(' ')) {
+        for (const word of TCFiles.words(g, s, w)) {
           if (l && g.measureText(l + ' ' + word).width > w) {
             o.push(l);
             l = word;
@@ -451,11 +451,8 @@
           return true;
         }
         if (ds.act === 'xtext') {
-          const s = text(),
-            C = window.Capacitor;
-          if (C?.isNativePlatform?.()) C.Plugins.Share.share({text: s, dialogTitle: tr('Κοινοποίηση')}).catch(() => {});
-          else if (navigator.share) navigator.share({text: s}).catch(() => {});
-          else A.copyText(s).then(ok => A.toast(ok ? tr('Αντιγράφηκε') : ''));
+          const s = text();
+          TCFiles.shareText(s).then(y => y || A.copyText(s).then(ok => ok && A.toast(tr('Αντιγράφηκε'))));
           return true;
         }
         return false;

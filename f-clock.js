@@ -26,13 +26,19 @@ window.TCClock = (() => {
 
   const now = () => (R ? Math.round(R.paused || R.away ? R.sim : R.sim + (real() - R.t0) * R.speed) : real());
   // the wall clock of the place: in a rehearsal the hours of the trip's country, wherever the phone is
+  // On the trip too: the hours are those of the station, also on a phone that still has the hour of home (zoneNow, f-alerts.js)
+  let zone = null;
   function date() {
-    if (!R) return new Date();
-    const t = now();
-    if (!R.tz) return new Date(t);
+    const t = now(),
+      tz = R ? R.tz : zone?.();
+    if (!tz) return new Date(t);
+    return wall(t, tz);
+  }
+  const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function wall(t, tz) {
     const p = Object.fromEntries(
       new Intl.DateTimeFormat('en-US', {
-        timeZone: R.tz,
+        timeZone: tz,
         hourCycle: 'h23',
         year: 'numeric',
         month: 'numeric',
@@ -150,6 +156,8 @@ window.TCClock = (() => {
     date,
     real,
     realDate: () => new Date(),
+    day, // a date as 2027-07-01 (never toISOString: just after midnight that is yesterday)
+    zone: f => (zone = f),
     plug,
     set,
     start,

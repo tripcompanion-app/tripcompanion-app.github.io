@@ -534,12 +534,13 @@
         L = JSON.parse((await N.quick()).list || '[]');
       } catch (e) {}
       if (!L.length) return;
-      const ok = [];
+      const ok = [],
+        no = [];
       L.forEach(q => {
-        const m = /(\d+(?:[.,]\d{1,2})?)/.exec(q.text);
-        if (!m) return;
-        const amt = Math.round(parseFloat(m[1].replace(',', '.')) * 100) / 100,
-          memo = q.text
+        const m = /-?\d(?:[\d.,]*\d)?/.exec(q.text),
+          amt = m ? Math.round(TCNum(m[0]) * 100) / 100 : 0;
+        if (!(amt > 0) || amt >= 1e10) return no.push(q.text);
+        const memo = q.text
             .replace(m[0], '')
             .replace(/[€$£]|eur\b/gi, '')
             .trim()
@@ -557,9 +558,11 @@
           ts: q.ts
         });
       });
+      if (no.length) A.toast(`${tr('Από την ειδοποίηση δεν γράφτηκε, γιατί δεν βρέθηκε ποσό:')} ${no.join(' · ').slice(0, 80)}`);
       if (!ok.length) return;
       A.exp = [...A.exp, ...ok];
       A.renderMoney?.();
+      if (!A.exp.includes(ok[0])) return;
       A.toast(`${trn(ok.length, tr('Μπήκε'), tr('Μπήκαν'))} ${ok.length} ${trn(ok.length, tr('έξοδο από την ειδοποίηση'), tr('έξοδα από την ειδοποίηση'))}`);
     }
     async function live() {
@@ -573,7 +576,7 @@
       const Nx = window.TCX.find(x => x._test?.ends)?._test,
         n = Nx?.next(),
         x = n?.x;
-      if (!x || x.d.date !== A.today() || x.w - TCClock.now() > 14 * 3600e3) {
+      if (!x || ![x.d.date, TCTime.dateOf(x.di, x.ri)].includes(A.today()) || x.w - TCClock.now() > 14 * 3600e3) {
         N.cancelOngoing().catch(() => {});
         return;
       }

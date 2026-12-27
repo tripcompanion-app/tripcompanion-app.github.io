@@ -404,6 +404,7 @@
     throw explain(all);
   }
   // asks every model one tiny question, for the test on #aikeys
+  let testing = false;
   async function test(onRow) {
     await discover();
     const L = [
@@ -667,10 +668,12 @@
       }
       if (ds.act === 'aitest') {
         t.disabled = true;
+        if (testing) return true;
+        testing = true;
         test(r => {
           rows = r;
           render();
-        });
+        }).finally(() => (testing = false));
         return true;
       }
       return false;

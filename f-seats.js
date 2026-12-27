@@ -121,8 +121,8 @@
             ? tr('αύριο')
             : tr('σε {n} μέρες').replace('{n}', x.left);
     const num = v => {
-      const n = parseFloat(String(v || '').replace(',', '.'));
-      return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+      const n = TCNum(v);
+      return n != null && n >= 0 && n < 1e10 ? Math.round(n * 100) / 100 : null;
     };
     function where(x) {
       const B = window.TCRail.book,
@@ -157,7 +157,7 @@
       const s = x.s,
         docs = A.S.get('tc.docs.' + A.curId, []).filter(d => d.kind === 'ticket'),
         f = (k, l, t = 'text') =>
-          `<label class="fl"><span>${l}</span><input type="${t}" ${t === 'text' ? '' : 'inputmode="decimal"'} data-sf="${k}" value="${A.esc(s[k] ?? '')}" autocomplete="off"></label>`,
+          `<label class="fl"><span>${l}</span><input type="text" ${t === 'text' ? '' : 'inputmode="decimal"'} data-sf="${k}" value="${A.esc(s[k] ?? '')}" autocomplete="off"></label>`,
         info = [
           x.need === 'none'
             ? ''
@@ -314,9 +314,10 @@
       if (!f) return;
       put(k, read(k));
       const x = find(k),
-        b = await TCFiles.shrink(f),
-        id = await TCFiles.put(b, f.name || 'ticket.jpg');
-      A.S.set('tc.docs.' + A.curId, [
+        b = await TCFiles.shrink(f).catch(e => TCFiles.sorry([[f, e]])),
+        id = b && (await TCFiles.put(b, f.name || 'ticket.jpg').catch(() => null));
+      if (!id) return;
+      const kept = A.S.set('tc.docs.' + A.curId, [
         ...A.S.get('tc.docs.' + A.curId, []),
         {
           id,
@@ -329,6 +330,7 @@
           ts: TCClock.real()
         }
       ]);
+      if (!kept) return TCFiles.del(id);
       put(k, {doc: id});
       after();
     }
@@ -371,8 +373,11 @@
           const k = ds.stdone || ds.stsave,
             x = find(k),
             o = read(k);
-          put(k, {...o, st: 'done', t: store()[k]?.st === 'done' ? store()[k].t : plain(x.r.t)});
-          money(k);
+          const ok = A.atomic(() => {
+            put(k, {...o, st: 'done', t: store()[k]?.st === 'done' ? store()[k].t : plain(x.r.t)});
+            money(k);
+          });
+          if (!ok) return true; // (what was written stays in the form)
           open = '';
           after();
           window.TCMotion?.tick([...A.$$('[data-seat]')].find(x => x.dataset.seat === k)?.querySelector('.gtk'));

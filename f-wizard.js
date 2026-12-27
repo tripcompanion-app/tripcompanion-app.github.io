@@ -114,7 +114,9 @@
     }
     // a pass is for trains: without one in the trip it is not even asked
     const rails = () => legs().some(l => legOf(l).mode === 'train');
-    const legOf = l => (D.legs[l.k] = D.legs[l.k] || {mode: 'train', t: ''});
+    // (D.by: the means that the traveller's words named, also for a town that is written later; a flight only from and to home)
+    const usual = l => (D.by && (D.by !== 'flight' || l.a === D.home || l.b === D.home) ? D.by : 'train');
+    const legOf = l => (D.legs[l.k] = D.legs[l.k] || {mode: usual(l), t: ''});
     // a time chosen for another day is not a time any more
     const time = l => {
       const g = legOf(l);
@@ -146,13 +148,19 @@
     async function resolve() {
       for (const p of [D.home, ...D.cities]) {
         if (!p?.name.trim() || p.lat != null) continue;
-        let x = (await search(p.name, p.cc).catch(() => []))[0];
+        if (p.asis) {
+          delete p.asis;
+          continue;
+        }
+        let silent = false;
+        let x = (await search(p.name, p.cc).catch(() => ((silent = true), [])))[0];
+        if (p.guess && silent) p.found = p.name; // no answer is not «no such town»
         // the country is known and none of the first answers is there: asked with the country
         if (!x && p.cc)
           x = (
             await search(`${p.name}, ${new Intl.DisplayNames(['en'], {type: 'region'}).of(p.cc)}`, p.cc).catch(() => [])
           )[0];
-        if (x) Object.assign(p, {lat: x.lat, lon: x.lon, land: x.land}, p.named ? {name: x.name} : {});
+        if (x) Object.assign(p, {lat: x.lat, lon: x.lon, land: x.land}, p.guess ? {found: x.name} : {}, p.named ? {name: x.name} : {});
         delete p.named;
         delete p.cc;
       }
@@ -209,6 +217,7 @@
       ${o?.L?.length ? `<div class="wzopts">${o.L.map(row).join('')}</div>${o.L.length < 24 ? `<button type="button" class="lnk" data-wzmore="${A.esc(l.k)}" data-net>${tr('Αργότερα')} ›</button>` : ''}` : ''}
       ${pub && o && !o.busy && !o.L?.length ? `<p class="muted">${o.err ? A.esc(o.err) + ` <button type="button" class="lnk" data-wzagain="${A.esc(l.k)}">${tr('Δοκίμασε ξανά')}</button>` : tr('Δεν βρέθηκε δρομολόγιο για αυτή τη διαδρομή. Γράψε την ώρα αν την ξέρεις.')}</p>` : ''}
       ${pub && o && !o.busy ? TCServer.note(l.a, l.b, o.L || [], {mode: g.mode, err: o.fail}) : ''}
+      ${g.mode === 'flight' ? `<p class="muted">${tr('Ίσως χρειαστεί ανταπόκριση: έλεγξέ το πριν κλείσεις εισιτήριο.')}</p>` : ''}
       ${pub && l.a.lat == null ? `<p class="muted">${tr('Γράψε την ώρα αν την ξέρεις· αλλιώς άφησέ το κενό.')}</p>` : ''}
       <label class="fl"><span>${tr('Ώρα αναχώρησης')}</span><input type="time" data-wz="leg|${A.esc(l.k)}" value="${A.esc(t.replace('~', ''))}"></label>`;
     }
@@ -253,7 +262,7 @@
       () =>
         `${rails() ? `<label class="fl ck"><input type="checkbox" data-wz="pass" ${D.pass.on ? 'checked' : ''}><span>${tr('Έχω πάσο (Interrail, Eurail ή άλλο)')}</span></label>` : ''}
         ${rails() && D.pass.on ? inp('passname', tr('Όνομα πάσου'), D.pass.name, 'Interrail Global Pass') + inp('passdays', tr('Πόσες μέρες ταξιδιού έχει'), D.pass.days, '7', 'number', 'inputmode="numeric" min="1"') : ''}
-        ${inp('budget', `${tr('Πόσα θέλεις να ξοδέψεις συνολικά')} (${D.cur})`, D.budget, '600', 'number', 'inputmode="decimal" min="0"')}
+        ${inp('budget', `${tr('Πόσα θέλεις να ξοδέψεις συνολικά')} (${D.cur})`, D.budget, '600', 'text', 'inputmode="decimal"')}
         ${inp('people', tr('Ποιοι ταξιδεύετε (με κόμμα)'), D.people, tr('π.χ. Άννα, Νίκος'))}`,
       () =>
         `<label class="fl"><span>${tr('Τι έχεις στο μυαλό σου;')}</span><textarea rows="3" data-wz="wish" placeholder="${tr('π.χ. ηλιοβασίλεμα, καλό φαγητό, όχι πολλά μουσεία')}">${A.esc(D.wish)}</textarea></label>${ideasHtml()}<h3>${tr('Κάτι συγκεκριμένο σε μια πόλη; (προαιρετικό)')}</h3>` +
@@ -509,7 +518,7 @@
             left--;
           }
         });
-        const total = +String(D.budget).replace(',', '.') || 0,
+        const total = Math.max(0, TCNum(D.budget) || 0),
           part = {food: 0.35, move: 0.15, stay: 0.3, see: 0.12, misc: 0.08};
         return A.norm({
           ...B,
@@ -534,7 +543,7 @@
     const kindOf = d =>
       d.kind ||
       TCFill.stayKind(
-        +String(d.budget).replace(',', '.') || 0,
+        TCNum(d.budget) || 0,
         d.cities.reduce((n, c) => n + (c.name.trim() ? c.n : 0), 0),
         d.people.split(',').filter(s => s.trim()).length || 1,
         d.cur
@@ -635,6 +644,7 @@
     }
     function keep(T, prefs) {
       const id = A.createTrip(T);
+      if (!id) return false; // (it did not fit: the days are still on the screen)
       if (window.TCLikes?.on(prefs)) A.S.set('tc.prefs.' + id, prefs);
       A.S.del('tc.wiz');
       D = null;
@@ -642,6 +652,7 @@
       A.renderAll();
       location.hash = '#today';
       A.done(tr('Το ταξίδι είναι έτοιμο'));
+      return true;
     }
     // what the traveller decided is not the AI's to change: chosen trains, title, people, pass, budget
     function decided(T, T0) {
@@ -689,11 +700,25 @@
               ))
             )
               return false;
-            const {mode, ...x} = d;
-            D = {...EMPTY(), ...x, i: d.start ? 1 : 0};
+            const {mode, said, ...x} = d;
+            D = {...EMPTY(), ...x, by: mode || '', i: d.start ? 1 : 0};
             opts = {};
             await resolve().catch(() => {});
-            if (mode && mode !== 'train') legs().forEach(l => (D.legs[l.k] = {mode, t: ''}));
+            // a town that only the words named and the map does not know is no town
+            if (D.home.guess && navigator.onLine !== false && !TCWish.like(D.home.found || '', D.home.name)) D.home = {name: ''};
+            else if (D.home.guess) D.home = {name: D.home.found || D.home.name, lat: D.home.lat, lon: D.home.lon, land: D.home.land};
+            if (said) TCWish.fit(D, said);
+            // the AI writes the towns in English: the names of the traveller's own words come back
+            if (said && /\p{Script=Greek}/u.test(said) && [D.home, ...D.cities].some(p => p.lat != null && /^[\p{Script=Latin}\s'’-]+$/u.test(p.name))) {
+              const P = (await TCWish.plain(said).catch(() => null))?.draft;
+              for (const p of [D.home, ...D.cities]) {
+                const q = P && p.lat != null && [P.home, ...P.cities].find(x => x.lat != null && TCTimes.km(x, p) < 25);
+                if (q) p.name = q.name;
+              }
+            }
+            // by plane there and back; a flight between two cities of the trip only when they are far apart
+            const near = l => mode === 'flight' && D.home.name.trim() && l.a !== D.home && l.b !== D.home && l.a.lat != null && l.b.lat != null && TCTimes.km(l.a, l.b) < 700;
+            if (mode && mode !== 'train') legs().forEach(l => near(l) || (D.legs[l.k] = {mode, t: ''}));
             save();
             location.hash = '#wizard';
             return true;

@@ -156,9 +156,6 @@ window.I18N = (() => {
       'Say in your own words where and when you want to go, even in one sentence. The AI turns it into a trip, free of charge.',
     'Χωρίς AI μπορώ να φτιάξω ένα πρόχειρο από όσα έγραψες, ή φτιάξ’ το βήμα βήμα.':
       'Without AI I can make a draft from what you wrote, or you can build it step by step.',
-    'Δεν κατάλαβα πού θέλεις να πας. Γράψε τουλάχιστον μία πόλη.':
-      'I did not understand where you want to go. Write at least one city.',
-    'Δες αν κατάλαβα σωστά και συνέχισε.': 'Check that I got it right, then continue.',
     'Διάλεξε μέρα αναχώρησης και συνέχισε.': 'Choose the day you leave, then continue.',
     'Βοηθώ μόνο με το ταξίδι σου: πρόγραμμα, μετακινήσεις, φαγητό, καιρό, έξοδα και ό,τι χρειαστείς στον δρόμο.':
       'I only help with your trip: plan, transport, food, weather, expenses and whatever you need on the road.',
@@ -3113,13 +3110,60 @@ window.I18N = (() => {
     'Πληροφορία': 'Information',
     'Πρόσεξε': 'Careful',
     'Ό,τι έχεις μένει όπως είναι: ταξίδια, έξοδα, έγγραφα.': 'Everything you have stays as it is: trips, expenses, documents.',
-    'μέσα στο budget': 'within budget'
+    'μέσα στο budget': 'within budget',
+    'Ίσως χρειαστεί ανταπόκριση: έλεγξέ το πριν κλείσεις εισιτήριο.': 'You may need a connection: check it before you book a ticket.',
+    'Ό,τι κατέβηκε έμεινε· πάτα ξανά «Κατέβασε» όταν συνδεθείς και συνεχίζει από εκεί.': 'What was downloaded is kept; tap “Download” again when you are connected and it goes on from there.',
+    'Αν συνεχίσεις, θα λείπουν. Ό,τι έχεις τώρα δεν άλλαξε ακόμα.': 'If you go on, they will be missing. Nothing you have now has changed yet.',
+    'Από την ειδοποίηση δεν γράφτηκε, γιατί δεν βρέθηκε ποσό:': 'Not saved from the notification, because no amount was found:',
+    'Γράψε ένα ποσό μεγαλύτερο από το 0.': 'Enter an amount greater than 0.',
+    'Δεν αποθηκεύτηκε: γέμισε η μνήμη της εφαρμογής. Σβήσε ένα παλιό ταξίδι για να κάνεις χώρο.': 'Not saved: the app’s storage is full. Delete an old trip to make room.',
+    'Δεν μπήκαν {n} φωτογραφίες': '{n} photos were not added',
+    'Δεν μπήκε {n} φωτογραφία': '{n} photo was not added',
+    'Διάλεξε άλλη, ή φωτογράφισε ξανά.': 'Choose another one, or take it again.',
+    'Η απάντηση κόπηκε στη μέση ή δεν διαβάζεται. Δοκίμασε ξανά.': 'The answer was cut off or cannot be read. Try again.',
+    'Η επαναφορά δεν έγινε. Όλα είναι όπως πριν.': 'The restore was not done. Everything is as before.',
+    'Η φωτογραφία δεν διαβάζεται.': 'The photo cannot be read.',
+    'Η φωτογραφία είναι σε μορφή HEIC (iPhone) και δεν ανοίγει σε αυτό το κινητό.': 'The photo is in HEIC format (iPhone) and does not open on this phone.',
+    'Κόπηκε το internet στο': 'The internet was cut off at',
+    'Κόπηκε το internet· όταν ξανασυνδεθείς, συνέχισε από εκεί που σταμάτησε.': 'The internet was cut off; when you are connected again, go on from where it stopped.',
+    'Στο iPhone άνοιξέ την και κάνε στιγμιότυπο οθόνης, ή στείλ’ την ως JPEG, και διάλεξε εκείνη.': 'On the iPhone, open it and take a screenshot, or send it as JPEG, and choose that one.',
+    'Συνέχισε χωρίς αυτά': 'Go on without them',
+    'Το AI δεν πρόλαβε να τελειώσει το ταξίδι. Πάτα «Φτιάξε το ταξίδι» και συνεχίζει από εκεί που έμεινε.': 'The AI did not finish the trip. Tap “Make the trip” and it goes on from where it stopped.',
+    'Το αρχείο είναι κομμένο: λείπει το τέλος του. Κατέβασέ το ή ζήτησέ το ξανά. Δεν άλλαξε τίποτα.': 'The file is cut off: its end is missing. Download it or ask for it again. Nothing has changed.',
+    'Το ποσό είναι πολύ μεγάλο. Έλεγξέ το.': 'The amount is too large. Check it.',
+    'Δες αν κατάλαβα σωστά και συνέχισε.': 'See if I understood correctly and go on.',
+    'Δεν κατάλαβα πού θέλεις να πας. Γράψε τουλάχιστον μία πόλη.': 'I did not understand where you want to go. Write at least one town.'
   };
   const has = (o, s) => o && Object.prototype.hasOwnProperty.call(o, s);
   const t = s => (has(MORE, s) ? MORE[s] : lang === 'en' && has(EN, s) ? EN[s] : s);
   // a text with a number: the one for 1 or the one for the rest, whole, because the verb changes too; {n} is the number
   // trn(n, tr('Μένει {n} νύχτα'), tr('Μένουν {n} νύχτες'), {x: …})
   window.trn = (n, one, many, o) => Object.entries({...o, n}).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), Math.abs(+n) === 1 ? one : many);
+  // an amount as people write it, in any language: 12,50 · 12.50 · 1.234,50 · 1,234.50 · 1 234,5 · 7€. null: not a number.
+  // One point or comma with three digits after it is a thousand (1.234), because money has two
+  window.TCNum = x => {
+    if (typeof x === 'number') return isFinite(x) ? x : null;
+    const m = /^(?:[A-Za-z]{3})?(-?)(\d[\d.,]*|[.,]\d+)/.exec(
+      String(x ?? '')
+        .replace(/[\s'’€$£¥]/g, '')
+        .replace('−', '-')
+    );
+    if (!m) return null;
+    let s = m[2].replace(/[.,]+$/, ''),
+      dec = '';
+    const seps = s.match(/[.,]/g) || [],
+      last = seps[seps.length - 1];
+    if (new Set(seps).size === 2 || (seps.length === 1 && !/^[1-9]\d{0,2}[.,]\d{3}$/.test(s))) {
+      const i = s.lastIndexOf(last);
+      dec = s.slice(i + 1);
+      s = s.slice(0, i);
+      if (s.includes(last)) return null;
+    }
+    if (/[.,]/.test(s) && !/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(s)) return null;
+    return +(m[1] + (s.replace(/[.,]/g, '') || '0') + '.' + (dec || '0'));
+  };
+  // and the same amount in a box, as this language writes it
+  window.TCNumText = n => (n == null || n === '' || !isFinite(n) ? '' : String(n).replace('.', ui === 'en' ? '.' : ','));
   // static page: text nodes and placeholder / aria-label / title attributes
   function apply(root) {
     if (ui === 'el') return;

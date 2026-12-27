@@ -955,7 +955,7 @@
         document.addEventListener('change', e => {
           const k = e.target.dataset?.cklim;
           if (!k) return;
-          const n = parseFloat(e.target.value.replace(',', '.')),
+          const n = TCNum(e.target.value),
             c = A.S.get('tc.checkcfg', {});
           if (n > 0) c[k] = n;
           else delete c[k];

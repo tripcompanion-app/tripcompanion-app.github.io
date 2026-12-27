@@ -6,6 +6,28 @@
    Rules: one window on the screen at a time (a new one hides the one under it, which comes back afterwards), one main button, buttons of
    at least 44px that wrap instead of being cut, the phone's Back and Escape close it, a finger pulls it down. Nothing waits for a
    movement: the answer is given at the tap. The movements are in f-motion.js. */
+// One tap is one action. A nervous finger taps two or three times: what comes at the same place within TAP ms does nothing, whatever is
+// there by then (the button again, the next row that moved up after a deletion, what was under a window that closed). Only the buttons
+// that go one step (‹ ›, + −) take every tap.
+(() => {
+  const TAP = 400,
+    STEP = /^[‹›+−–-]$/;
+  let last = null;
+  addEventListener(
+    'click',
+    e => {
+      const t = e.target;
+      if (!(e.isTrusted || window.TC_TAPTEST) || !e.detail || !t.closest || t.matches('input,select,textarea')) return; // (detail 0: a key, or the app itself)
+      const b = t.closest('button,a,label,summary,[role="button"]'),
+        near = last && e.timeStamp - last.t < TAP && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24;
+      last = {t: e.timeStamp, x: e.clientX, y: e.clientY};
+      if (!near || !b || STEP.test(b.textContent.trim()) || b.matches('[data-mstep],[data-mapstep],[data-legstep],[data-jd],[data-qr]')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true
+  );
+})();
 window.TCWin = (() => {
   const tr = s => (window.I18N ? I18N.t(s) : s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);

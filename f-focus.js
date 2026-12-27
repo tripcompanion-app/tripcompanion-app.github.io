@@ -293,7 +293,7 @@
       const N = window.TCX.find(x => x._test?.ends)?._test,
         nx = N?.next(),
         x = nx?.x;
-      if (x && x.d.date === today && h < 21) {
+      if (x && [x.d.date, TCTime.dateOf(x.di, x.ri)].includes(today) && (h < 21 || x.w - TCClock.now() < 4 * 36e5)) {
         const e = N.ends(x),
           left = Math.round((x.w - TCClock.now()) / 6e4);
         return `<div class="focus train"><small>${tr('Το τρένο σου')}</small><div class="ftr"><span class="t">${A.esc(A.short(x.r.t))}</span><div>${A.od(e.from, e.to)}<em data-ncd="${x.w}">${left < 60 ? `${tr('σε')} ${Math.max(0, left)}′` : `${tr('σε')} ${Math.floor(left / 60)}${tr('ω')} ${String(left % 60).padStart(2, '0')}′`}</em></div></div>

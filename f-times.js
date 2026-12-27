@@ -217,7 +217,7 @@
     // the same weekday, one to two weeks from now
     function nearDay(date) {
       let day = date;
-      const soon = plus(TCClock.realDate().toISOString().slice(0, 10), 8);
+      const soon = plus(TCClock.day(TCClock.realDate()), 8);
       while (plus(day, -7) >= soon) day = plus(day, -7);
       return day;
     }
@@ -537,7 +537,7 @@
     function words(x) {
       const s = store()[keyOf(x)],
         dl = A.S.get('tc.delay.' + A.curId, {})[x.d.date + '|' + x.ri];
-      if (dl && x.d.date === A.today() && TCClock.now() - dl.ts < 3 * 36e5) {
+      if (dl && [x.d.date, TCTime.dateOf(x.di, x.ri)].includes(A.today()) && TCClock.now() - dl.ts < 3 * 36e5) {
         if (dl.cancelled) return ['bad', tr('ακυρώθηκε')];
         if (dl.live && dl.late >= 5) return ['bad', `${tr('αργεί')} ${dl.late}′`];
         if (dl.live) return ['ok live', tr('ζωντανά: στην ώρα του')];
@@ -720,10 +720,13 @@
     }
     function change(L) {
       if (!L.length) return;
-      A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
-      L.forEach(put);
+      const ok = A.atomic(() => {
+        A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
+        L.forEach(put);
+        A.saveTrip();
+      });
       cache = null;
-      A.saveTrip();
+      if (!ok) return page();
       A.renderAll();
       page();
       A.toast(L.length === 1 ? `${tr('Έγινε')} ${L[0].s.dep}` : tr('Οι ώρες άλλαξαν'), {

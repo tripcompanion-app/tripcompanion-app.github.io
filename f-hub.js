@@ -96,7 +96,7 @@
       if (t > D[D.length - 1].date) return ['memories', 'card', 'stats'];
       const N = window.TCX.find(x => x._test?.ends)?._test,
         x = N?.next()?.x;
-      if (x && x.d.date === t && h < 21) return ['onboard', 'planb', 'near'];
+      if (x && [x.d.date, TCTime.dateOf(x.di, x.ri)].includes(t) && (h < 21 || x.w - TCClock.now() < 4 * 36e5)) return ['onboard', 'planb', 'near'];
       return h >= 19 ? ['journal', 'lists', 'near'] : ['near', 'phrases', 'docs'];
     }
     function note(k) {

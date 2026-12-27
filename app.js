@@ -100,6 +100,7 @@
   const telOf = t => String(t).replace(/[^\d+]/g, '');
   const uid = () => TCClock.real().toString(36) + Math.random().toString(36).slice(2, 7);
   const native = !!window.Capacitor?.isNativePlatform?.();
+  const MAXAMT = 1e10; // (more is a slip of the finger, in any currency)
   let CUR = 'EUR';
   const money = n => {
     n = +n || 0;
@@ -116,7 +117,7 @@
   };
   // every window and small message is drawn by f-win.js; toastOk (A.done) = a message with a green tick: it is saved, it is in, it is ready
   const {choose, sheet, sure, askText, toast} = window.TCWin,
-    toastOk = (m, act) => toast(m, act, 'ok');
+    toastOk = (m, act) => !lost && toast(m, act, 'ok'); // never «saved» when it was not
 
   // ================= feature modules (www/f-*.js register themselves in window.TCX before this file runs)
   const X = window.TCX || [];
@@ -137,6 +138,10 @@
   let navS = []; // the way back: tab → tool → tool
   X.forEach(x => Object.assign(XV, x.views || {}));
   // ================= storage (this phone only)
+  // kept again by itself at the next chance: when these do not fit nothing of the traveller is lost
+  const CACHE = /^tc\.(wx\.|hours\.|delay\.|lib$|svc$|upd|cfgts$|ai(cool|last|models)$|chat\.|draft)/;
+  let lost = false, // something did not fit since the last tap: nothing may be called «saved»
+    txn = null; // what was there before, while a change of many things is being written
   const S = {
     get(k, d) {
       try {
@@ -148,19 +153,73 @@
     },
     set(k, v) {
       try {
+        if (txn && !txn.has(k)) txn.set(k, localStorage.getItem(k));
         localStorage.setItem(k, JSON.stringify(v));
         return true;
       } catch (e) {
-        toast(tr('Δεν χωράει άλλο στη μνήμη της εφαρμογής'));
+        if (CACHE.test(k)) return false;
+        lost = true;
+        if (!txn) noRoom();
         return false;
       }
     },
     del(k) {
       try {
+        if (txn && !txn.has(k)) txn.set(k, localStorage.getItem(k));
         localStorage.removeItem(k);
       } catch (e) {}
     }
   };
+  const noRoom = () =>
+    toast(tr('Δεν αποθηκεύτηκε: γέμισε η μνήμη της εφαρμογής. Σβήσε ένα παλιό ταξίδι για να κάνεις χώρο.'), null, 'bad');
+  // all or nothing: f changes the trip, the expenses, the ticks …; when one of them does not fit, everything is again as it was (false)
+  function atomic(f) {
+    if (txn) {
+      f();
+      return !lost;
+    }
+    flush();
+    const was = {id: curId, T: T && JSON.stringify(T), exp: JSON.stringify(exp), checks: JSON.stringify(checks), trips: JSON.stringify(trips), sel};
+    txn = new Map();
+    lost = false;
+    let err = null;
+    try {
+      f();
+    } catch (e) {
+      err = e;
+    }
+    const old = txn;
+    txn = null;
+    if (!lost && !err) return true;
+    // first what gives room: what is new goes, what had grown shrinks. Nothing that was there is ever away, not even for a moment
+    const grew = ([k, v]) => (v == null ? -Infinity : v.length - (localStorage.getItem(k) || '').length);
+    [...old]
+      .sort((a, b) => grew(a) - grew(b))
+      .forEach(([k, v]) => {
+        try {
+          v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+        } catch (e) {
+          window.TCLog?.log('store', k + ' ' + e.name);
+        }
+      });
+    trips = JSON.parse(was.trips);
+    exp = JSON.parse(was.exp);
+    checks = JSON.parse(was.checks);
+    curId = was.id;
+    sel = was.sel;
+    if (was.T) {
+      // the same object: other parts of the app hold it
+      const t = JSON.parse(was.T);
+      T = T || t;
+      Object.keys(T).forEach(k => delete T[k]);
+      Object.assign(T, t);
+      CUR = T.currency;
+    } else T = null;
+    if (err) throw err;
+    noRoom();
+    return false;
+  }
+  ['click', 'submit', 'change'].forEach(k => document.addEventListener(k, () => (lost = false), true));
   let trips = S.get('tc.trips', []); // [{id,title,from,to}]
   let curId = S.get('tc.cur', null);
   let T = null,
@@ -244,7 +303,7 @@
       SO = j.sos || {};
     const t = {
       schema: 'tripapp/1',
-      title: Sx(j.title) || (raw ? '' : tr('Ταξίδι')),
+      title: Sx(j.title).trim() || (raw ? '' : tr('Ταξίδι')),
       sub: Sx(j.sub),
       people: A(j.people)
         .map(Sx)
@@ -342,6 +401,20 @@
       .trim();
     const a = s.indexOf('{'),
       b = s.lastIndexOf('}');
+    // the end is missing (a download that stopped, half an answer): more is opened than closed
+    let deep = 0,
+      q = false;
+    for (let i = a; a >= 0 && i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '\\') i++;
+        else if (c === '"') q = false;
+      } else if (c === '"') q = true;
+      else if (c === '{' || c === '[') deep++;
+      else if ((c === '}' || c === ']') && !--deep) break;
+    }
+    if (a >= 0 && deep > 0)
+      throw new Error(tr('Το αρχείο είναι κομμένο: λείπει το τέλος του. Κατέβασέ το ή ζήτησέ το ξανά. Δεν άλλαξε τίποτα.'));
     if (a < 0 || b < a)
       throw new Error(
         tr('Δεν βρέθηκαν δεδομένα ταξιδιού. Πρέπει να υπάρχει κείμενο που ξεκινά με { και τελειώνει με }.')
@@ -500,17 +573,18 @@
     return true;
   }
   function saveTrip() {
-    if (!T) return;
+    if (!T) return true;
     window.TCChange?.rekey(curId, T); // what is kept by the place of a row follows the row
-    S.set('tc.trip.' + curId, T);
+    if (!S.set('tc.trip.' + curId, T)) return false;
     const e = trips.find(x => x.id === curId);
     if (e) {
       e.title = T.title;
       e.from = T.days[0]?.date || '';
       e.to = T.days[T.days.length - 1]?.date || '';
     }
-    S.set('tc.trips', trips);
+    if (!S.set('tc.trips', trips)) return false;
     hook('saved');
+    return true;
   }
   let saveT;
   const saveSoon = () => {
@@ -524,18 +598,18 @@
       saveTrip();
     }
   };
+  // the id of the new trip, or null: it did not fit and nothing of it was kept
   function createTrip(t) {
     const id = uid();
-    trips.push({id, title: t.title});
-    S.set('tc.trip.' + id, t);
-    S.set('tc.trips', trips);
-    openTrip(id);
-    saveTrip();
-    return id;
+    const done = atomic(() => {
+      trips.push({id, title: t.title});
+      if (S.set('tc.trip.' + id, t) && S.set('tc.trips', trips)) openTrip(id) && saveTrip();
+    });
+    return done ? id : null;
   }
   function removeTrip(id) {
     hook('removed', id);
-    ['trip', 'exp', 'chk'].forEach(k => S.del('tc.' + k + '.' + id));
+    ['trip', 'exp', 'chk', 'draft'].forEach(k => S.del('tc.' + k + '.' + id));
     trips = trips.filter(x => x.id !== id);
     S.set('tc.trips', trips);
     if (curId === id) {
@@ -666,13 +740,12 @@
       st = d.stay != null ? T.stays[d.stay] : null;
     const anim = shownDay !== curId + '|' + sel;
     shownDay = curId + '|' + sel;
-    const isToday = d.date === today(),
-      now = TCClock.date().getHours() * 60 + TCClock.date().getMinutes();
+    const isToday = d.date === today();
     let cur = -1;
     if (isToday)
       d.rows.forEach((r, k) => {
-        const t = mins(r.t);
-        if (t != null && t <= now) cur = k;
+        const w = window.TCTime?.when(i, k); // (in the hour of the station; 00:40 at the end is the next day)
+        if (w && +w <= TCClock.now()) cur = k;
       });
     const tags = [];
     const pn = passNo(i);
@@ -812,9 +885,13 @@
   const mday = () => (mDay != null && mDay < T.days.length ? mDay : curDay());
   function saveExp(e) {
     exp.push(e);
-    S.set('tc.exp.' + curId, exp);
+    if (!S.set('tc.exp.' + curId, exp)) {
+      exp.pop();
+      return false;
+    }
     renderMoney();
     window.TCMotion?.enter($(`#dlog [data-del="${e.id}"]`)?.closest('li'));
+    return true;
   }
   function delExp(id) {
     const e = exp.find(x => x.id === id);
@@ -824,12 +901,31 @@
     renderMoney();
   }
   function setCheck(k, v) {
+    const was = checks[k];
     checks[k] = v;
-    S.set('tc.chk.' + curId, checks);
+    if (!S.set('tc.chk.' + curId, checks)) checks[k] = was;
     renderPassbar();
   }
+  // half an expense is kept (the phone may close the app while the camera or another app is open)
+  let draftOf = null;
+  function draft() {
+    const amt = $('#amt').value,
+      memo = $('#memo').value,
+      x = Object.assign({}, ...hook('draft'));
+    if (!curId) return;
+    if (amt.trim() || memo.trim() || x.photo) S.set('tc.draft.' + curId, {amt, memo, cat: $('#cat').value, x});
+    else S.del('tc.draft.' + curId);
+  }
+  ['input', 'change', 'click'].forEach(k => $('#addf').addEventListener(k, () => setTimeout(draft, 0)));
   function renderMoney() {
     renderMoney0();
+    if (draftOf !== curId) {
+      draftOf = curId;
+      const d = S.get('tc.draft.' + curId, null);
+      $('#amt').value = d?.amt || '';
+      $('#memo').value = d?.memo || '';
+      if (d?.cat && catOf(d.cat)) $('#cat').value = d.cat;
+    }
     hook('money');
   }
   function renderMoney0() {
@@ -1065,22 +1161,7 @@
     '.' +
     ext;
   async function shareFile(name, text, mime) {
-    if (native) {
-      try {
-        const P = window.Capacitor.Plugins;
-        const r = await P.Filesystem.writeFile({
-          path: name,
-          data: text,
-          directory: 'CACHE',
-          encoding: 'utf8',
-          recursive: true
-        });
-        await P.Share.share({title: name, files: [r.uri], dialogTitle: tr('Κοινοποίηση')});
-      } catch (e) {
-        if (!/cancel/i.test(e?.message || '')) toast(tr('Δεν έγινε η κοινοποίηση'));
-      }
-      return;
-    }
+    if (native) return TCFiles.share(new Blob([text], {type: mime}), name).catch(() => toast(tr('Δεν έγινε η κοινοποίηση')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], {type: mime}));
     a.download = name;
@@ -1180,13 +1261,21 @@
     if (!j) return;
     flush();
     if (kind === 'new') {
-      createTrip(norm(j));
+      if (!createTrip(norm(j))) return; // (what was read is still on the screen)
       toastOk(tr('Το ταξίδι δημιουργήθηκε'));
     } else {
-      T = merge(T, norm(j, true));
-      CUR = T.currency;
-      saveTrip();
+      const ok = atomic(() => {
+        T = merge(T, norm(j, true));
+        CUR = T.currency;
+        saveTrip();
+      });
+      if (!ok) return;
       toastOk(tr('Προστέθηκαν στο ταξίδι'));
+    }
+    if (id === 'aitext') {
+      $('#aiwish').value = '';
+      S.del('tc.draftai');
+      TCGen.forget();
     }
     if (id !== 'voice') $('#' + id).value = '';
     $('#' + id + '-res').innerHTML = '';
@@ -1571,12 +1660,18 @@ MY PLAN:
     $('#aiaddbox').innerHTML = aiPlan
       ? `<div class="note">${tr('Στο τέλος του μηνύματος μπαίνει')} ${esc(aiPlan.from)} (${aiPlan.text.length.toLocaleString(I18N.loc)} ${tr('χαρακτήρες)')}${aiPlan.cut ? tr(', κομμένο στους ') + PLAN_MAX.toLocaleString(I18N.loc) : ''}${tr('. Στέλνεται μαζί με ό,τι γράψεις παρακάτω.')}<div class="btns"><button class="btn small" type="button" data-act="noplan">${tr('Αφαίρεση')}</button></div></div>`
       : '';
+    // what was written before the app closed; a trip the AI had not finished goes on from there
+    const left = !add && window.TCGen?.left?.();
+    if (!$('#aiwish').value) $('#aiwish').value = S.get('tc.draftai', '') || (left ? left.wish : '');
+    if (left && !aiBusy && !pending.aitext && !$('#aitext-res').innerHTML)
+      $('#aitext-res').innerHTML = `<div class="note">${tr('Το AI δεν πρόλαβε να τελειώσει το ταξίδι. Πάτα «Φτιάξε το ταξίδι» και συνεχίζει από εκεί που έμεινε.')}</div>`;
     const key = gkey();
     $('#aikeystep').hidden = !!key;
     $('#aigen').textContent = add && T ? tr('Δες τι θα αλλάξει') : tr('Φτιάξε το ταξίδι');
     addDraw();
     fitAll();
   }
+  $('#aiwish').addEventListener('input', e => (e.target.value.trim() ? S.set('tc.draftai', e.target.value) : S.del('tc.draftai')));
   const gkey = () => !!window.TCAI?.hasKey(); // any AI key
   // every AI call goes through the engine in f-ai.js (Gemini, OpenRouter, Groq; races the models)
   // (what has no waiting picture of its own shows in the line under the header; the caller shows the error)
@@ -1835,7 +1930,7 @@ MY PLAN:
         if (r.missing.length || !r.extra)
           $('#aitext-res').insertAdjacentHTML(
             'afterbegin',
-            `<div class="note err">${r.missing.length ? `${r.missing.length} ${r.missing.length === 1 ? tr('μέρα έμεινε σύντομη') : tr('μέρες έμειναν σύντομες')}: ${r.missing.map(dm).join(', ')}.` : tr('Οι λίστες και οι συμβουλές δεν γράφτηκαν.')} ${tr('Το AI έχει φόρτο· συνέχισε από εκεί που σταμάτησε.')}<div class="btns"><button class="btn small" type="button" data-act="aigen">${tr('Συμπλήρωσε ό,τι λείπει')}</button></div></div>`
+            `<div class="note err">${r.missing.length ? `${r.missing.length} ${r.missing.length === 1 ? tr('μέρα έμεινε σύντομη') : tr('μέρες έμειναν σύντομες')}: ${r.missing.map(dm).join(', ')}.` : tr('Οι λίστες και οι συμβουλές δεν γράφτηκαν.')} ${r.why === 'net' ? tr('Κόπηκε το internet· όταν ξανασυνδεθείς, συνέχισε από εκεί που σταμάτησε.') : tr('Το AI έχει φόρτο· συνέχισε από εκεί που σταμάτησε.')}<div class="btns"><button class="btn small" type="button" data-act="aigen">${tr('Συμπλήρωσε ό,τι λείπει')}</button></div></div>`
           );
         if (prev !== 'ai') toast(tr('Το ταξίδι είναι έτοιμο: άνοιξε το «Με AI».'));
     } catch (e) {
@@ -2052,7 +2147,7 @@ MY PLAN:
     else if (type === 'lines') inp = `<textarea ${a} rows="3">${esc((v || []).join('\n'))}</textarea>`;
     else if (type === 'items') inp = `<textarea ${a} rows="4">${esc((v || []).map(x => x.t).join('\n'))}</textarea>`;
     else if (type === 'tags') inp = `<input type="text" ${a} value="${esc((v || []).join(', '))}">`;
-    else if (type === 'num') inp = `<input type="number" inputmode="decimal" step="any" ${a} value="${v ?? ''}">`;
+    else if (type === 'num') inp = `<input type="text" inputmode="decimal" autocomplete="off" ${a} value="${TCNumText(v)}">`;
     else if (type === 'date') inp = `<input type="date" ${a} value="${esc(v)}">`;
     else if (type === 'cur')
       inp = `<select ${a}>${[...new Set([v, ...CURS])].map(c => `<option ${c === v ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
@@ -2071,8 +2166,8 @@ MY PLAN:
       v = el.value;
     if (t === 'chk') return el.checked;
     if (t === 'num') {
-      const n = parseFloat(String(v).replace(',', '.'));
-      return isFinite(n) ? n : null;
+      const n = TCNum(v);
+      return n >= 0 && n < MAXAMT ? n : null; // (nothing typed is null too)
     }
     if (t === 'lines')
       return v
@@ -2652,7 +2747,7 @@ MY PLAN:
     const tab = TABS.includes(v),
       root = !T && (v === 'new' || (v === 'trips' && trips.length));
     const own = !T || ['trips', 'new', 'import', 'voice', 'ai', 'settings', 'aikeys', 'wizard', 'days'].includes(v); // screens not about this trip
-    $('#htitle').textContent = own ? 'Trip Companion' : T.title;
+    $('#htitle').textContent = own ? 'Trip Companion' : T.title.trim() || tr('Ταξίδι');
     $('#stxt').textContent = !own ? statusLine() : tr('Ο ταξιδιωτικός σου βοηθός, χωρίς internet');
     const b = $('#hbtn');
     b.hidden = tab || root;
@@ -2968,7 +3063,7 @@ MY PLAN:
     }
     if (ds.act === 'blank') {
       const was = curId;
-      createTrip(blankTrip());
+      if (!createTrip(blankTrip())) return;
       edNew = {id: curId, was, json: JSON.stringify(T)};
       OPEN.clear();
       OPEN.add('basics');
@@ -3050,6 +3145,16 @@ MY PLAN:
         j = TCDocs.textToTrip([$('#aiwish').value, aiPlan?.text].filter(Boolean).join('\n'));
       } catch (err) {
         j = {};
+      }
+      // a few words without dates are no draft yet: the step-by-step trip opens with what they do say
+      const wish = $('#aiwish').value.trim();
+      if (!j?.days?.length && !aiPlan && wish && location.hash === '#ai') {
+        TCNet.run(tr('Διαβάζω τι θέλεις…'), () => TCWish.plain(wish), {quiet: true})
+          .then(async r => {
+            if (await TCWizard.open(r.draft)) toast(r.found ? tr('Δες αν κατάλαβα σωστά και συνέχισε.') : tr('Δεν κατάλαβα πού θέλεις να πας. Γράψε τουλάχιστον μία πόλη.'));
+          })
+          .catch(e => toast(TCNet.why(e)));
+        return;
       }
       offer('aitext', j, true);
       return;
@@ -3230,7 +3335,7 @@ MY PLAN:
         r.approx = false;
       }
       saveSoon();
-      if (el.dataset.p === 'title') $('#htitle').textContent = T.title;
+      if (el.dataset.p === 'title') $('#htitle').textContent = T.title.trim() || tr('Ταξίδι');
       return;
     }
     if (el.dataset?.k && e.type === 'change') {
@@ -3238,7 +3343,7 @@ MY PLAN:
         on = el.checked;
       setCheck(k, on);
       renderLists();
-      if (on) window.TCMotion?.tick([...$$('#lists [data-k]')].find(x => x.dataset.k === k)?.nextElementSibling);
+      if (on && checks[k]) window.TCMotion?.tick([...$$('#lists [data-k]')].find(x => x.dataset.k === k)?.nextElementSibling);
       return;
     }
     if (el.hasAttribute?.('data-haspass') && e.type === 'change') {
@@ -3367,21 +3472,26 @@ MY PLAN:
   );
   $('#addf').addEventListener('submit', e => {
     e.preventDefault();
-    const a = parseFloat(String($('#amt').value).replace(',', '.'));
-    if (!(a > 0)) return;
+    const a = Math.round(TCNum($('#amt').value) * 100) / 100;
+    if (!(a > 0) || a >= MAXAMT) {
+      toast(a > 0 ? tr('Το ποσό είναι πολύ μεγάλο. Έλεγξέ το.') : tr('Γράψε ένα ποσό μεγαλύτερο από το 0.'));
+      $('#amt').focus();
+      return;
+    }
     const ex = {
       id: uid(),
-      amt: Math.round(a * 100) / 100,
+      amt: a,
       cat: $('#cat').value,
       memo: $('#memo').value.trim().slice(0, 80),
       date: T.days[mday()]?.date || today(),
       ts: TCClock.real()
     };
     if (hook('expense', ex).some(r => r === false)) return;
-    saveExp(ex);
+    if (!saveExp(ex)) return; // (the form stays as it was written)
     $('#amt').value = '';
     $('#memo').value = '';
     hook('expenseSaved', ex);
+    draft();
     toastOk(tr('Καταχωρήθηκε'));
   });
   $('#impfile').addEventListener('change', async e => {
@@ -3481,7 +3591,7 @@ MY PLAN:
     },
     set exp(v) {
       exp = v;
-      S.set('tc.exp.' + curId, exp);
+      if (!S.set('tc.exp.' + curId, exp)) exp = S.get('tc.exp.' + curId, []);
     },
     // expenses and ticks were written by another part of the app
     reload() {
@@ -3526,11 +3636,13 @@ MY PLAN:
     money,
     toast,
     saveTrip,
+    atomic,
     saveSoon,
     flush,
     renderAll,
     renderToday,
     renderMoney,
+    draft,
     // Expenses on a day of the trip
     moneyDay(i) {
       mDay = i;

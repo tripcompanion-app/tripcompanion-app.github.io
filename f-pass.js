@@ -80,7 +80,7 @@
     };
     const RESERVED =
       /κράτηση|κρατημέν|reserv|reservation|θέση\s*\d|seat|platz|sitzpl|place\s*\d|posto|asiento|plaza|βαγόνι|coach|wagen|voiture|carrozza|coche|εισιτήριο κλεισμέν|booked|κλεισμέν/i;
-    const PRICE = /(?:€\s?(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s?€|(\d+(?:[.,]\d+)?)\s?eur\b)/i;
+    const PRICE = /(?:€\s?(\d[\d.,]*)|(\d[\d.,]*)\s?€|(\d[\d.,]*)\s?eur\b)/i;
     const BOUGHT =
       /εισιτήρι[οα](?![^.]*πάσο)|ticket bought|own ticket|πληρώνεις|χωρίς πάσο|not covered|δεν καλύπτ|κλεισμένο από πριν/i; // (no \b: it does not work with Greek letters)
 
@@ -93,7 +93,7 @@
           const text = plain(r.what) + ' ' + plain(r.how),
             b = brand(r.what, r, d.date) || brand(r.how, r, d.date) || {name: '', cov: true, res: '?'}; // the train's own name first; the notes may mention alternatives
           const m = PRICE.exec(text),
-            price = m ? parseFloat((m[1] || m[2] || m[3]).replace(',', '.')) : null;
+            price = m ? TCNum(m[1] || m[2] || m[3]) : null;
           const night =
             b.night ||
             (A.mins(r.t) >= 19 * 60 && /→.*(?:επόμεν|next|πρωί|morning)|άφιξη.*(?:0[0-9]|10):\d\d.*επόμεν/i.test(text));
@@ -256,9 +256,15 @@
     let lastFix = false;
     // a fix chosen by the user (undo with tc.undo.<id>, as everywhere)
     function fix(kind, di, ri, brandName, fee) {
+      if (!A.T.days[+di] || !A.atomic(() => write(kind, di, ri, brandName, fee))) return;
+      A.renderAll();
+      lastFix = true;
+      render();
+      A.done(tr('Το πρόγραμμα άλλαξε'));
+    }
+    function write(kind, di, ri, brandName, fee) {
       const d = A.T.days[+di],
-        r = ri !== '' ? d?.rows[+ri] : null;
-      if (!d) return;
+        r = ri !== '' ? d.rows[+ri] : null;
       A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
       const addHow = (row, txt) => {
         if (row) row.how = [plain(row.how), txt].filter(Boolean).join(' ');
@@ -279,10 +285,6 @@
       }
       if (kind === 'markpass') d.pass = true;
       A.saveTrip();
-      A.renderAll();
-      lastFix = true;
-      render();
-      A.done(tr('Το πρόγραμμα άλλαξε'));
     }
     window.TCPass = {brand: (s, r, d) => brand(s, r, d), check: T => check(T), trains: T => trains(T)};
     return {
