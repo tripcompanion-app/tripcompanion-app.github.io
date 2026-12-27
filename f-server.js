@@ -4,7 +4,8 @@
    address that config.json has had until now, and everything stays as it was.
    With our own server:
    · ask() gives up after 10″, and for the next 30″ it does not ask again: the screen shows what was kept, with its date;
-   · plan() looks for stops up to 1.2 km away and, when nothing is found, once more up to 3 km and only with the kind that is wanted;
+   · plan() asks first only for the kind that is wanted (coaches would fill the answer and leave one train in it), then for everything,
+     then up to 3 km away; tidy() makes one train of the two halves of a train that crosses a border and drops what is no journey;
    · place() finds a town or a station by name (Photon; Wikipedia for names in the language of the user);
    · gap()/note() say which railway is missing and open its own page, so that a slow way round never looks like the only one;
    · official() tells the railway's own data from what others put together (shown as an estimate). */
@@ -48,7 +49,19 @@ window.TCServer = (() => {
     busy = null; // (and what the free service had said: over its limit, or in trouble)
   const down = why => Object.assign(new Error(why || tr('Τα δρομολόγια δεν απαντούν τώρα.')), {down: true});
   const win = () => get('tc.timeswin', null);
-  async function ask(path, {gb = false} = {}) {
+  // our server answers 120 questions a minute from one address: the app waits a little by itself instead of being refused
+  const PER_MINUTE = 100;
+  let sent = [];
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  async function turn() {
+    for (;;) {
+      const now = performance.now();
+      sent = sent.filter(t => now - t < MIN);
+      if (sent.length < PER_MINUTE) return sent.push(now);
+      await nap(Math.max(50, MIN - (now - sent[0])));
+    }
+  }
+  async function ask(path, {gb = false, again = true} = {}) {
     if (!base()) {
       await window.TCCfg?.load?.();
       if (!base()) throw down();
@@ -57,6 +70,7 @@ window.TCServer = (() => {
     if (performance.now() < till) throw mine ? down() : busy;
     const root = gb ? base().replace(/\/api\/v1$/, '/gb/api/v1') : base();
     let r;
+    if (mine) await turn();
     try {
       r = await TCNet.fetch(root + path, {}, mine ? 10000 : 20000);
     } catch (e) {
@@ -84,6 +98,11 @@ window.TCServer = (() => {
         unpub: true
       });
     }
+    // many phones behind one address (a hostel): once more in a moment
+    if (mine && again && r.status === 429) {
+      await nap(Math.min(10, Math.max(2, +r.headers?.get?.('retry-after') || 0)) * 1000);
+      return ask(path, {gb, again: false});
+    }
     const sick = r.status === 429 || r.status >= 500;
     if (sick && mine) till = performance.now() + 30000;
     if (sick) window.TCMaint?.ask();
@@ -97,35 +116,38 @@ window.TCServer = (() => {
   }
 
   // ---------- journeys
-  const planUrl = (f, t, ms, n = 6) =>
+  const planUrl = (f, t, ms, n = 6, mode = '') =>
     `/plan?fromPlace=${+f.lat},${+f.lon}&toPlace=${+t.lat},${+t.lon}&time=${encodeURIComponent(new Date(ms).toISOString())}&numItineraries=${n}` +
-    (own() ? '&radius=1200&timeout=8' : '');
-  const KIND = {train: 'RAIL', bus: 'BUS,COACH', ferry: 'FERRY'};
+    (own() ? '&radius=1200&timeout=8' + (KIND[mode] ? '&transitModes=' + KIND[mode] : '') : '');
+  const KIND = {train: 'RAIL,SUBWAY,TRAM,FUNICULAR,FERRY', bus: 'BUS,COACH', ferry: 'FERRY'};
   const land = p => (has(p) && window.TCLand?.at(+p.lat, +p.lon)) || '';
   let noGb = 0; // our server without the British trains: not asked again for an hour
   // good(j): is this what was wanted? If not, one more question with a wider circle. keep: without an answer, the last one that was kept
   async function plan(f, t, ms, {n = 6, mode = '', good = j => arr(j?.itineraries).length > 0, keep = false} = {}) {
-    const url = planUrl(f, t, ms, n);
+    const url = planUrl(f, t, ms, n, mode),
+      mine = async (u, o) => tidy(zones(await ask(u, o)), f, t);
     try {
       let j = null;
       if (own() && land(f) === 'GB' && land(t) === 'GB' && performance.now() >= noGb)
         try {
-          j = await ask(url, {gb: true});
+          j = await mine(url, {gb: true});
           set('tc.gb', TCClock.real());
         } catch (e) {
           if (e.status !== 404) throw e;
           noGb = performance.now() + 36e5;
           localStorage.removeItem('tc.gb');
         }
-      if (!j || !good(j)) j = await ask(url);
+      if (!j || !good(j)) j = own() ? await mine(url) : zones(await ask(url));
       if (own() && !good(j)) {
-        const w = await ask(url.replace('radius=1200', 'radius=3000') + (KIND[mode] ? '&transitModes=' + KIND[mode] : '')).catch(
-          e => {
+        const more = u =>
+          mine(u).catch(e => {
             if (e.down) throw e;
             return null;
-          }
-        );
-        if (w && arr(w.itineraries).length) j = w;
+          });
+        for (const u of [KIND[mode] && url.replace(/&transitModes=[^&]*/, ''), url.replace('radius=1200', 'radius=3000')]) {
+          const w = u && !good(j) && (await more(u));
+          if (w && arr(w.itineraries).length) j = w;
+        }
       }
       if (keep && arr(j?.itineraries).length) store(f, t, ms, j);
       return j;
@@ -134,6 +156,96 @@ window.TCServer = (() => {
       if (k) return k;
       throw e;
     }
+  }
+  // Trenitalia in France writes its times in UTC. The moment is right, but the clock of the station is another one
+  function zones(j) {
+    for (const i of arr(j?.itineraries))
+      for (const l of arr(i.legs))
+        for (const p of [l.from, l.to, ...arr(l.intermediateStops)])
+          if (has(p) && /^(Etc\/.*|UTC|GMT|Z)$/i.test(p.tz || '')) p.tz = window.TCTime?.tzAt(+p.lat, +p.lon) || '';
+    return j;
+  }
+  // An answer of our server without what is no journey, and with trains the way people know them
+  const COACHES = /_eu-(flix|bla)_/i,
+    ROAD = /BUS|COACH/,
+    numOf = l => +(/\d{2,}/.exec(l.tripShortName || '')?.[0] || 0),
+    of = l => l.rides || [l];
+  // ICE 173 becomes rj 173 at the border: nobody changes there
+  function through(L) {
+    const out = [];
+    for (const l of L) {
+      let p = out[out.length - 1];
+      if (p?.mode === 'WALK' && far(p.from, p.to) < 1 && out.length > 1) p = out[out.length - 2]; // (two names of the same station)
+      const n = p && numOf(p),
+        rest = p && (new Date(l.startTime) - new Date(p.endTime)) / MIN;
+      if (n && l.mode !== 'WALK' && n === numOf(l) && !ROAD.test(p.mode + l.mode) && has(p.to) && has(l.from) && far(p.to, l.from) < 1 && rest >= 0 && rest <= 25) {
+        out.splice(out.indexOf(p), 9, {
+          ...p,
+          to: l.to,
+          endTime: l.endTime,
+          scheduledEndTime: l.scheduledEndTime,
+          headsign: l.headsign || p.headsign,
+          cancelled: p.cancelled || l.cancelled,
+          intermediateStops: [
+            ...arr(p.intermediateStops),
+            {...p.to, arrival: p.endTime, scheduledArrival: p.scheduledEndTime, departure: l.startTime, scheduledDeparture: l.scheduledStartTime},
+            ...arr(l.intermediateStops)
+          ],
+          rides: [...of(p), ...of(l)]
+        });
+      } else out.push(l);
+    }
+    return out;
+  }
+  function tidy(j, f, t) {
+    if (!own() || !arr(j?.itineraries).length) return j;
+    const seen = new Map(),
+      I = [];
+    for (const i of j.itineraries) {
+      const legs = through(arr(i.legs)),
+        L = legs.filter(l => l.mode !== 'WALK');
+      if (!L.length || !L.every(l => has(l.from) && has(l.to))) {
+        I.push({...i, legs});
+        continue;
+      }
+      const a = L[0].from,
+        b = L[L.length - 1].to,
+        straight = far(a, b),
+        way = L.reduce((n, l) => n + far(l.from, l.to), 0);
+      // out to the airport and back to the same stop, or a ride that comes no closer
+      if (far(b, t) >= far(a, t) - 0.05) continue;
+      // Nice – Genoa by way of Paris, or two quarters of a town by way of the airport: what is missing in between is said by note()
+      if (way > 2.5 * straight + Math.min(100, 5 + straight)) continue;
+      // a night on a bench for a way that takes three hours (one train all the way is as slow as it is)
+      const gapOf = (x, y) => (new Date(y.startTime) - new Date(x.endTime)) / 36e5,
+        hours = (new Date(L[L.length - 1].endTime) - new Date(L[0].startTime)) / 36e5;
+      if (L.length > 1 && ((hours > 6 && straight / hours < 15) || L.some((l, i) => i && gapOf(L[i - 1], l) > 5))) continue;
+      // a coach between two of its stops in one town: nobody sells that
+      if (L.some(l => (l.mode === 'COACH' || COACHES.test(l.tripId || '')) && far(l.from, l.to) < 10)) continue;
+      const me = {...i, legs, end: far(b, t) + far(a, f)},
+        k = L.map(l => l.tripId).join();
+      // the same trains, once: the ones that stop nearest
+      const was = k.replace(/,/g, '') && seen.get(k);
+      if (was) {
+        if (me.end < was.end) Object.assign(was, me);
+        continue;
+      }
+      seen.set(k, me);
+      I.push(me);
+    }
+    const rides = i => i.legs.filter(l => l.mode !== 'WALK'),
+      T = x => +new Date(x);
+    return {
+      ...j,
+      // the same arrival with one more change and no later start is not another choice (5′: two timetables of the same train)
+      itineraries: I.filter(p => {
+        const P = rides(p);
+        return !P.length || !I.some(q => {
+          const Q = rides(q);
+          return q !== p && Q.length && Q.length < P.length && T(P[0].startTime) - T(Q[0].startTime) <= 5 * MIN && T(Q[0].startTime) - T(P[0].startTime) <= 5 * MIN && T(Q[Q.length - 1].endTime) <= T(P[P.length - 1].endTime);
+        });
+      }).map(({end, ...i}) => i)
+    };
   }
   const pair = (f, t) => [f.lat, f.lon, t.lat, t.lon].map(x => (+x).toFixed(3)).join();
   const thin = p =>
@@ -336,9 +448,11 @@ window.TCServer = (() => {
     FR: ['SNCF Connect', 'https://www.sncf-connect.com/'],
     GB: ['National Rail', 'https://www.nationalrail.co.uk/'],
     GR: ['Hellenic Train', 'https://www.hellenictrain.gr/'],
+    'AT-CZ': ['RegioJet', 'https://regiojet.com/'],
     HR: ['HŽ', 'https://www.hzpp.hr/'],
     HU: ['MÁV', 'https://jegy.mav.hu/'],
     IE: ['Irish Rail', 'https://www.irishrail.ie/'],
+    NI: ['Translink', 'https://www.translink.co.uk/'],
     IT: ['Trenitalia', 'https://www.trenitalia.com/'],
     LT: ['LTG Link', 'https://ltglink.lt/'],
     LU: ['CFL', 'https://www.cfl.lu/'],
@@ -358,17 +472,26 @@ window.TCServer = (() => {
     CA: ['VIA Rail', 'https://www.viarail.ca/']
   };
   const away = p => has(p) && !land(p) && (+p.lon < -25 || +p.lon > 45 || +p.lat < 34); // far from what the outlines hold
+  // the small states have the railway of their neighbour, and the trains of Northern Ireland are not those of Great Britain
+  const RAIL = {MC: 'FR', VA: 'IT', SM: 'IT', LI: 'AT'};
+  const rails = p => {
+    const cc = land(p);
+    return cc === 'GB' && +p.lon < -5.4 && +p.lat > 54 && +p.lat < 55.35 ? 'NI' : RAIL[cc] || cc;
+  };
   // the railways between these two places whose timetable we do not have: [{cc, who, all}]
   function gap(f, t) {
     if (!own()) return [];
     const d = S(),
       inside = cc => d.sources.some(s => s.country === cc);
     if (away(f) || away(t)) return [{cc: '', who: '', all: true}];
-    return [...new Set([land(f), land(t)])]
-      .filter(Boolean)
+    let two = [...new Set([rails(f), rails(t)])].filter(Boolean);
+    if (two.includes('IE')) two = two.filter(c => c !== 'NI'); // (the trains Belfast – Dublin are in the Irish timetable)
+    const
+      both = two.length > 1 ? [...two].sort().join('-') : '';
+    return [...two, ...(d.part?.[both] ? [both] : [])]
       .map(cc => {
         if (cc === 'GB' && (get('tc.gb', 0) || d.sources.some(s => s.tag === 'gb-rail'))) return null;
-        if (d.missing?.[cc] || !inside(cc)) return {cc, who: d.missing?.[cc] || SITES[cc]?.[0] || '', all: true};
+        if (cc !== both && (d.missing?.[cc] || !inside(cc))) return {cc, who: d.missing?.[cc] || SITES[cc]?.[0] || '', all: true};
         return d.part?.[cc] ? {cc, who: d.part[cc], all: false} : null;
       })
       .filter(Boolean);
@@ -377,7 +500,7 @@ window.TCServer = (() => {
     `https://www.google.com/maps/dir/?api=1&origin=${+f.lat},${+f.lon}&destination=${+t.lat},${+t.lon}&travelmode=transit`;
   // buttons: the railways of the two countries and Google Maps
   function doors(f, t, G = null) {
-    const C = G ? G.map(g => g.cc) : [land(f), land(t)],
+    const C = G ? G.map(g => g.cc) : [rails(f), rails(t)],
       L = [...new Set(C)].flatMap(cc => (SITES[cc] ? [SITES[cc]] : !cc && +f.lon < -25 ? [SITES.US, SITES.CA] : []));
     return `<div class="btns">${L.map(([n, u]) => `<a class="btn small" href="${u}" target="_blank" rel="noopener" data-net>${esc(n)}</a>`).join('')}${has(f) && has(t) ? `<a class="btn small" href="${gmaps(f, t)}" target="_blank" rel="noopener" data-net>Google Maps</a>` : ''}</div>`;
   }
@@ -392,7 +515,7 @@ window.TCServer = (() => {
     const G = mode === 'train' ? gap(f, t) : away(f) || away(t) ? [{cc: '', who: '', all: true}] : [],
       quick = L.length ? Math.min(...L.map(o => o.to - o.at)) / 36e5 : 0;
     if (G.length) {
-      const w = G.map(g => (g.cc ? [g.who, `(${named(g.cc)})`].filter(Boolean).join(' ') : '')).filter(Boolean);
+      const w = G.map(g => (g.cc ? [g.who, g.cc !== 'NI' && named(g.cc) && `(${named(g.cc)})`].filter(Boolean).join(' ') : '')).filter(Boolean);
       return box(
         `${w.length ? `${tr('Λείπουν τα δρομολόγια από')}: <b>${esc(w.join(', '))}</b>.` : tr('Δεν έχουμε δρομολόγια για αυτή την περιοχή.')} ${L.length ? tr('Μπορεί να υπάρχει πιο γρήγορο τρένο από αυτά εδώ.') : tr('Δες τις ώρες στην επίσημη σελίδα.')}`,
         G
@@ -404,7 +527,7 @@ window.TCServer = (() => {
     return L.length ? '' : `<div class="gapn">${doors(f, t)}</div>`;
   }
   return {own, base, host, via, ask, plan, planUrl, find, gap, note, doors, official, sources, S, named, land, SITES, keptNote,
-    _test: {reset() { till = 0; noGb = 0; places.clear(); }, kept, fold}};
+    _test: {reset() { till = 0; noGb = 0; places.clear(); }, kept, fold, tidy}};
 })();
 (window.TCX = window.TCX || []).push(
   (() => {
@@ -428,7 +551,7 @@ window.TCServer = (() => {
         ),
         miss = [...Object.entries(d.missing || {}), ...Object.entries(d.part || {})]
           .filter(([cc]) => cc !== 'GB' || !d.sources.some(s => s.tag === 'gb-rail'))
-          .map(([cc, w]) => `${Z.named(cc)} (${w})`)
+          .map(([cc, w]) => (Z.named(cc) ? `${Z.named(cc)} (${w})` : w))
           .sort((a, b) => a.localeCompare(b, I18N.loc));
       const li = s =>
         `<li><b>${A.esc(s.name)}</b>${s.official === false ? ` <span class="est">${tr('εκτίμηση')}</span>` : ''}<p>${A.esc(s.credit)}${s.date ? ` – ${day(s.date)}` : ''}</p><small>${A.esc(s.licence)}</small><div class="btns">${href(s.page) ? `<a class="btn small" href="${href(s.page)}" target="_blank" rel="noopener" data-net>${tr('Σελίδα της πηγής')}</a>` : ''}${href(s.url || s.licence_url) ? `<a class="btn small" href="${href(s.url || s.licence_url)}" target="_blank" rel="noopener" data-net>${tr('Άδεια χρήσης')}</a>` : ''}</div></li>`;

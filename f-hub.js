@@ -100,6 +100,7 @@
       return h >= 19 ? ['journal', 'lists', 'near'] : ['near', 'phrases', 'docs'];
     }
     function note(k) {
+      if (A.over() && /^(prep|check|seats)$/.test(k)) return '';
       if (k === 'prep') {
         const r = A.S.get('tc.ready.' + A.curId, null);
         return r ? `<span data-ready${r.pc >= 100 ? ' class="okt"' : ''}>${r.pc}%</span>${r.pc >= 100 ? A.mark() : ''}` : '';

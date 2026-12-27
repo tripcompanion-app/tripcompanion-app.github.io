@@ -65,7 +65,7 @@
           from =
             from ||
             m[1]
-              .replace(/^.*\b(?:τρένο|train|bus|λεωφορείο|πτήση|flight|πλοίο|ferry)\b/i, '')
+              .replace(/^(?:.*(?<!\p{L}))?(?:τρένο|train|bus|λεωφορείο|πτήση|flight|πλοίο|ferry)(?!\p{L})/iu, '')
               .replace(/^[^\p{L}]+/u, '')
               .trim();
           to = to || m[2].trim();

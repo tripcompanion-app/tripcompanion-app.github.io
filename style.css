@@ -2282,6 +2282,33 @@ form.add .xrow select {
   border: 0;
   padding: 0 4px;
 }
+.fxline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 46px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.fxline[hidden] {
+  display: none;
+}
+.fxline span {
+  flex: 1;
+  min-width: 0;
+}
+.fxline .err {
+  color: var(--redink);
+}
+form.add .fxline .btn {
+  margin: 0;
+  flex: none;
+}
+#addmore small.on {
+  color: var(--ink);
+  font-weight: 700;
+}
 .xconv {
   flex: 1;
   text-align: right;
@@ -2323,6 +2350,27 @@ form.add .xrow select {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.gtw {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gtw li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.gtw p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gtw .btn {
+  flex: none;
 }
 .settle li {
   display: flex;
@@ -2588,6 +2636,8 @@ table.mini td:first-child {
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap; /* (narrow phone, very big letters: the box takes a line of its own) */
+  justify-content: flex-end;
   gap: 8px;
   align-items: flex-end;
   padding: 10px 16px;
@@ -2595,7 +2645,8 @@ table.mini td:first-child {
   border-top: 1px solid var(--rule);
 }
 #askq {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 0;
   min-height: 44px;
   max-height: 160px;
   border: 1px solid var(--line);

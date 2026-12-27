@@ -399,7 +399,7 @@
     }
     function auto() {
       const x = A.T && current();
-      if (!x || busy || navigator.onLine === false || A.view !== 'onboard') return;
+      if (!x || busy || A.over() || navigator.onLine === false || A.view !== 'onboard') return;
       const k = A.curId + KEY(x);
       err = '';
       if (lacks(x) && TCClock.real() - (tried[k] || 0) > 10 * 6e4) load(x);
@@ -408,6 +408,11 @@
       const el = A.$('#onbody');
       if (!el || !A.T) return;
       const x = current();
+      // (what was kept while they travelled is still there to look at)
+      if (A.over() && (!x || lacks(x))) {
+        el.innerHTML = `<div class="pad"><p>${tr('Το ταξίδι τελείωσε. Δεν υπάρχει τρένο μπροστά σου.')}</p></div>`;
+        return;
+      }
       if (!x) {
         el.innerHTML = `<div class="pad"><p class="muted">${tr('Δεν υπάρχουν τρένα στο πρόγραμμα.')}</p></div>`;
         return;
@@ -594,14 +599,14 @@
     function applySnap(x) {
       const s = snapTimes(x);
       if (!s) return;
-      if (!A.atomic(() => writeSnap(x, s))) return;
+      const u = A.undoable(() => writeSnap(x, s));
+      if (!u) return;
       A.renderAll();
       sel = null;
       render();
-      A.done(tr('Οι ώρες μπήκαν στο πρόγραμμα'));
+      A.done(tr('Οι ώρες μπήκαν στο πρόγραμμα'), {label: tr('Αναίρεση'), run: () => A.undo(u).then(ok => ok && render())});
     }
     function writeSnap(x, s) {
-      A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
       const d = A.T.days[x.di],
         r = d.rows[x.ri];
       if (s.dep) r.t = s.dep;
@@ -612,7 +617,6 @@
           : [`${tr('Άφιξη')} ${s.arr}.`, h].filter(Boolean).join(' ');
       }
       d.rows.sort((a, b) => (A.mins(a.t) ?? 9999) - (A.mins(b.t) ?? 9999));
-      A.saveTrip();
     }
     // a small drawing of the line: path, stops, and you
     function miniMap(x, P) {
@@ -745,6 +749,19 @@
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) setTimeout(autoPrep, 3000);
           remTick();
+        });
+      },
+      // a deleted trip takes its «get off» and sight reminders with it
+      removed(id) {
+        const K = A.as(id, () => trains().map(KEY)) || [];
+        ['offalarm', 'winalarm'].forEach(n => {
+          const M = A.S.get('tc.' + n, {}),
+            ids = K.filter(k => M[k]).flatMap(k => (n === 'offalarm' ? [7000 + (Math.abs(hash(k)) % 900)] : Array.from({length: 12}, (_, i) => 7500 + (Math.abs(hash(k + i)) % 400))));
+          if (!ids.length) return;
+          K.forEach(k => delete M[k]);
+          A.S.set('tc.' + n, M);
+          window.TCClock.plug('LocalNotifications')?.cancel?.({notifications: ids.map(i => ({id: i}))}).catch(() => {});
+          forget(ids);
         });
       },
       views: {

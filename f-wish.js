@@ -15,10 +15,10 @@ window.TCWish = (() => {
     history:
       /ιστορ|αρχιτεκτ|καστρ|παλατ|εκκλησ|ναο[ςυι]|αρχαι|μνημει|history|histori|architect|castle|palace|church|ruins|castillo|palacio|iglesia|arquitect|geschicht|schloss|burg\b|kirche|castello|palazzo|chies/,
     nature:
-      /φυσ[ηι]|\bθεα|παρκο|παρκα|κηπ|βουν|παραλ|θαλασσ|λιμν|πεζοπορ|ηλιοβασ|nature|park|garden|view|sunset|beach|\bsea\b|lake|hik|naturaleza|jardin|playa|vista|atardecer|natur|garten|strand|aussicht|spiaggia|giardin|tramonto/,
+      /φυσ[ηι]|(?<!\p{L})θεα(?!\p{L})|παρκο|παρκα|κηπ|βουν|παραλ|θαλασσ|λιμν|πεζοπορ|ηλιοβασ|nature|park|garden|view|sunset|beach|\bsea\b|lake|hik|naturaleza|jardin|playa|vista|atardecer|natur|garten|strand|aussicht|spiaggia|giardin|tramonto/u,
     food: /φαγητ|φαω|φαμε|καφε|εστιατορ|ταβερν|αγορ[αε]|γλυκ|μπυρ|κρασ|food|\beat|coffee|cafe|restaurant|market|beer|wine|comida|comer|mercado|cerveza|vino|essen|markt|\bbier|wein|\bcibo|mangi|mercat|birra/,
     night:
-      /νυχτεριν|μπαρ|κλαμπ|παρτι|ποτ[οα]\b|nightlife|\bbars?\b|\bclub|party|noche|fiesta|nachtleben|vita notturna|locali/,
+      /νυχτεριν|μπαρ|κλαμπ|παρτι|ποτ[οα](?!\p{L})|nightlife|\bbars?\b|\bclub|party|noche|fiesta|nachtleben|vita notturna|locali/u,
     photo: /φωτογραφ|instagram|photo|\bfoto/,
     sport:
       /γηπεδ|ποδοσφ|μπασκετ|αθλητ|γυμν|stadium|football|soccer|sport|estadio|futbol|stadion|fussball|fußball|stadio|calcio/
@@ -371,11 +371,24 @@ Answer ONLY with JSON in exactly this form.`;
       /^(?:απο|from|desde|von|στην?|στο|στον|στα|στισ|προσ|μεσω|into|through|via|visit\p{L}*|nach|durch|μονοημερ\p{L}*|τριημερ\p{L}*|διημερ\p{L}*|εκδρομ\p{L}*|weekend|tour|days?|το|τα|την?|τον|τισ|τουσ|των|the|and|και|with|με|για|for|one|two|person|people|ατομ\p{L}*|πολη|πολεισ|city|cities|town|towns|trip|ταξιδι\p{L}*|day|days|week|weeks|month|night|nights|μερα|μερεσ|ημερ\p{L}*|νυχτ\p{L}*|ε?βδομαδ\p{L}*|train|trains|τρεν\p{L}*|bus|λεωφορει\p{L}*|plane|flight|flights|fly|αεροπλαν\p{L}*|πτησ\p{L}*|ferry|boat|πλοι\p{L}*|car|αυτοκινητ\p{L}*|budget|euros?|ευρω|hostel|hotel|ξενοδοχει\p{L}*|airbnb|interrail|eurail|europe|ευρωπη|island\p{L}*|νησι\p{L}*|ελληνικ\p{L}*|greek|θελω|want|παω|παμε|φευγ\p{L}*|leav\p{L}*|going|εκει|εδω|μαζι|φιλ\p{L}*|family|οικογενει\p{L}*|then|μετα|back|πισω|επιστροφη|day|same|κλπ|etc)$/u;
   const ONEWAY = /χωρισ επιστροφη|(?:μονο|απλη) (?:μεταβαση|πηγαιμο)|δεν (?:γυρ|επιστρεφ)|one[- ]way|no return|not (?:coming|going) back|solo ida|nur hin(?:fahrt|flug)|solo andata|sola andata/;
   // how they travel and what they can spend, when the words say it ('' = they do not; two means, like «flights and trains»: the AI or the traveller says)
-  const MEANS = [/αεροπλαν|πτησ|flight|\bfly|plane|avion|vuelo|flug|aereo|volo/, /πλοιο|καραβ|ferry|boat|barco|fahre|schiff|traghetto|nave/, /λεωφορ|\bbus|coach|autobus/, /αυτοκινητ|\bcar\b|coche|\bauto\b|macchina/],
-    TRAIN = /τρενο|\btrains?\b|interrail|eurail|\btren\b|\bzug\b|treno/;
-  const means = f => {
-    const L = ['flight', 'ferry', 'bus', 'car'].filter((k, i) => MEANS[i].test(f));
-    return L.length === 1 ? L[0] : !L.length && TRAIN.test(f) ? 'train' : '';
+  const MEANS = [/αεροπλαν|πτησ|flight|\bfly|plane|avion|vuelo|\bvol(?:ar|are|o|i)\b|\bflug|\bflieg|aereo/, /πλοιο|καραβ|ferry|boat|barco|fahre|schiff|traghetto|nave/, /λεωφορ|\bbus|coach|autobus/, /αυτοκινητ|\bcars?\b|coche|\bauto\b|macchina/],
+    TRAIN = /τρεν[οαω]|\btrains?\b|interrail|eurail|\btren(?:es|i|o)?\b|\bzuge?n?\b|\bbahn\b/;
+  // «without flying», «όχι με τρένο», «kein Flug»: what comes after a «no» is not how they travel, it is what they do not want.
+  // From the «no»: up to four small words, the means, and those joined to it («no bus or car»). «Not only by train» is no «no»
+  const NAME = {flight: MEANS[0], ferry: MEANS[1], bus: MEANS[2], car: MEANS[3], train: TRAIN},
+    ANY = Object.values(NAME).map(r => r.source.replace(/\\b/g, '')).join('|'),
+    NO = `(?<!\\p{L})(?:χωρισ|οχι|δεν|δε|μην?|ουτε|εκτοσ|αντι|αποφ\\p{L}*|φοβαμαι|μισω|without|no|not|never|dont|don['’]?t|avoid\\p{L}*|except|instead|hate|afraid|scared|sin|nunca|evit\\p{L}*|excepto|miedo|odio|ohne|kein\\p{L}*|nicht|nie|statt|ausser|vermeid\\p{L}*|flugangst|senza|non|niente|nessun\\p{L}*|mai|tranne|paura)(?!\\p{L})`,
+    BUT = `(?:μονο|only|just|solo|soltanto|solamente|nur|με πειραζει|μασ πειραζει|με νοιαζει|mind|problem|matter|importa|egal|mal(?!\\p{L}))`,
+    REFUSED = new RegExp(`${NO}(?!\\s+${BUT})(?:\\s+(?!${BUT})[\\p{L}'’]+){0,4}?\\s+[\\p{L}]*?(?:${ANY})[\\p{L}]*(?:\\s*(?:,(?=\\s*(?:${ANY})[\\p{L}]*(?:,|\\s(?:η|ουτε|or|nor|o|ni|oder|noch|ne|και|and|y|e|und)\\s))|/|\\s(?:η|ουτε|or|nor|o|ni|oder|noch|ne)(?:\\s(?:με|by|in|en|con|mit|dem|der|den|το|τα|the|a|un|una|il|el)){0,2}|\\s(?:και|and|y|e|und))\\s*(?:${ANY})[\\p{L}]*)*`, 'gu'),
+    AFTER = new RegExp(`(?:${ANY})[\\p{L}]*(?:\\s+[\\p{L}]+){0,3}\\s+(?:nicht|αποκλειεται)(?!\\p{L})(?!\\s+${BUT})`, 'gu');
+  // {mode, avoid}: the means that the words want ('' = they do not say, or two of them) and those that they refuse
+  const ways = f => {
+    const no = [],
+      left = f.replace(REFUSED, m => (no.push(m), ' ')).replace(AFTER, m => (no.push(m), ' ')),
+      said = s => Object.keys(NAME).filter(k => NAME[k].test(s)),
+      yes = said(left),
+      L = yes.filter(k => k !== 'train');
+    return {mode: L.length === 1 ? L[0] : !L.length && yes.length ? 'train' : '', avoid: said(no.join(' , ')).filter(k => !yes.includes(k))};
   };
   const money = f => (/(\d[\d.]*)\s*(?:€|ευρω|euros?|eur)(?!\p{L})/u.exec(f)?.[1] || /budget\D{0,4}(\d[\d.]*)/.exec(f)?.[1] || '').replace(/\./g, '');
   async function plain(text) {
@@ -424,7 +437,7 @@ Answer ONLY with JSON in exactly this form.`;
           cities: C.map(c => ({...c, n: one ? 0 : c.n})),
           budget: money(f),
           cur: 'EUR',
-          mode: means(f),
+          ...ways(f),
           kind: '',
           wish: ''
         },
@@ -539,7 +552,8 @@ Answer ONLY with JSON in exactly this form.`;
     const home = s(j.home).slice(0, 60),
       // the town they leave from is not a stop of a day trip as well
       out = one ? C.filter(c => flat(c.name) !== flat(home)) : C;
-    const F = from(text);
+    const F = from(text),
+      W = ways(flat(text));
     return fit({
       title: s(j.title).slice(0, 60),
       start,
@@ -550,10 +564,11 @@ Answer ONLY with JSON in exactly this form.`;
       cities: out.length ? out : C,
       budget: money(flat(text)) || (+j.budget > 0 ? String(Math.round(+j.budget)) : ''),
       cur: /^[A-Z]{3}$/.test(j.currency) ? j.currency : 'EUR',
-      mode: means(flat(text)) || (['train', 'bus', 'flight', 'ferry', 'car'].includes(j.mode) ? j.mode : ''),
+      mode: W.mode || (['train', 'bus', 'flight', 'ferry', 'car'].includes(j.mode) && !W.avoid.includes(j.mode) ? j.mode : ''),
+      avoid: W.avoid,
       kind: ['hostel', 'room', 'hotel'].includes(j.stay) ? j.stay : '',
       wish: s(j.wish)
     }, text);
   }
-  return {understand, trip, read, date, oneDay, days, from, like, fit, total, plain, _test: {obj, ASK, TRIP, lands, flat}};
+  return {understand, trip, read, date, oneDay, days, from, like, fit, total, plain, _test: {ways: t => ways(flat(t)), obj, ASK, TRIP, lands, flat}};
 })();

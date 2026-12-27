@@ -449,9 +449,9 @@
       x => /^https:\/\//.test(x?.url) && typeof x.model === 'string' && String(x.use || '').includes(use)
     );
   };
-  // nothing that says who is asking: addresses of people, phones, links, booking codes
+  // nothing that says who is asking: addresses of people, phones, links, booking codes, PINs and passwords (f-codes.js)
   const strip = s =>
-    String(s)
+    (window.TCCodes ? TCCodes.hide(String(s)) : String(s))
       .replace(/\S+@\S+\.\S+/g, '…')
       .replace(/https?:\/\/\S+/g, '…')
       .replace(/(?<![\d-])\+?\d(?:[ ()]?\d){8,}/g, '…')

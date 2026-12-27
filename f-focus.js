@@ -191,6 +191,11 @@
     function paint() {
       const el = A.$('#prepbody');
       if (!el) return;
+      if (A.over()) {
+        el.dataset.st = '';
+        el.innerHTML = `<p class="pad">${tr('Το ταξίδι τελείωσε. Δεν χρειάζεται να ετοιμάσεις τίποτα.')}</p>`;
+        return;
+      }
       const r = saved(),
         nm = NAMES(),
         on = prep && prep.id === A.curId,
@@ -240,10 +245,19 @@
     function remind() {
       const LN = window.TCClock.plug('LocalNotifications'),
         c = A.S.get('tc.notif', {});
-      if (!LN || !c.on || !A.T) return;
-      const d = new Date(A.T.days[0].date + 'T19:00:00');
-      d.setDate(d.getDate() - 2);
-      if (d < TCClock.date()) return;
+      if (!LN) return;
+      const ds = c.on
+        ? window.TCTurn.real()
+            .filter(x => !x.on)
+            .map(x => {
+              const d = new Date(x.a + 'T19:00:00');
+              d.setDate(d.getDate() - 2);
+              return d;
+            })
+            .filter(d => d >= TCClock.date())
+        : [];
+      if (!ds.length) return void LN.cancel?.({notifications: [{id: 8700}]}).catch(() => {});
+      const d = ds[0];
       LN.schedule({
         notifications: [
           {
@@ -271,18 +285,7 @@
         const n = A.dayDiff(today, T.days[0].date),
           L = T.lists.find(l => !l.daily),
           items = L ? L.groups.flatMap(g => g.items) : [];
-        const chk = A.S.get('tc.chk.' + A.curId, {}),
-          done = L
-            ? L.groups.reduce(
-                (s, g, gi) =>
-                  s +
-                  g.items.filter(it => {
-                    const k = L.name + '|' + gi + '|' + it.t;
-                    return k in chk ? chk[k] : it.done;
-                  }).length,
-                0
-              )
-            : 0;
+        const done = items.filter(it => A.ticked(L, it)).length;
         return `<div class="focus pre"><small>${tr('Φεύγεις σε')}</small><b class="fbig">${n} ${n === 1 ? tr('μέρα') : tr('μέρες')}</b>
         ${L ? `<a class="fline" href="#lists"><span>${A.esc(L.name)}</span><b>${done}/${items.length}</b><i class="fbar"><em style="width:${items.length ? (done / items.length) * 100 : 0}%"></em></i></a>` : ''}
         ${readyLine || (r ? '' : `<a class="readyline" href="#prep"><span>${tr('Έτοιμο χωρίς internet')}</span><b>?</b><i>${tr('Έλεγξε')} ›</i></a>`)}
@@ -327,6 +330,7 @@
       if (!root.querySelector('#nownext .nn')) root.querySelector('#nownext')?.remove();
     }
     return {
+      renew: remind,
       saved() {
         if (ready && ready.id !== A.curId) ready = null;
       },

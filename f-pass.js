@@ -241,7 +241,7 @@
       el.innerHTML = !R.pass
         ? `<div class="pad"><p class="muted">${tr('Το ταξίδι δεν έχει πάσο. Βάλε το πάσο σου (όνομα, μέρες ταξιδιού) στην Επεξεργασία και ο έλεγχος θα δείξει τι χρειάζεται κράτηση και πόσες μέρες χρησιμοποιείς.')}</p></div>`
         : `
-      ${lastFix ? `<div class="pad"><div class="btns" style="margin-top:0"><b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b> <button class="btn small" type="button" data-act="pfixundo">${tr('Αναίρεση')}</button></div></div>` : ''}
+      ${A.undoHere(lastFix) ? `<div class="pad"><div class="btns" style="margin-top:0"><b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b> <button class="btn small" type="button" data-act="pfixundo">${tr('Αναίρεση')}</button></div></div>` : ''}
       <div class="stbig"><div><small>${tr('Τρένα')}</small><b>${R.trains}</b></div><div><small>${tr('Μέρες πάσου')}</small><b class="${R.have && R.need > R.have ? 'over' : ''}">${R.need}${R.have ? '/' + R.have : ''}</b></div><div><small>${tr('Προσοχή')}</small><b class="${W.length ? 'over' : ''}">${W.length}</b></div></div>
       ${W.length ? `<div class="sec"><h3>${tr('Θέλουν προσοχή')}</h3><ul class="pchk">${W.map(li).join('')}</ul></div>` : `<div class="pad"><p>${A.mark()}${tr('Δεν βρέθηκε πρόβλημα στο πρόγραμμα.')}</p></div>`}
       ${I.length ? `<div class="sec"><h3>${tr('Καλό να ξέρεις')}</h3><ul class="pchk">${I.map(li).join('')}</ul></div>` : ''}
@@ -253,19 +253,19 @@
       cheap: tr('Εφάρμοσε: εισιτήριο αντί για μέρα πάσου'),
       markpass: tr('Εφάρμοσε: σημείωσε μέρα πάσου')
     });
-    let lastFix = false;
-    // a fix chosen by the user (undo with tc.undo.<id>, as everywhere)
+    let lastFix = null;
+    // a fix chosen by the user (undo with A.undo, as everywhere)
     function fix(kind, di, ri, brandName, fee) {
-      if (!A.T.days[+di] || !A.atomic(() => write(kind, di, ri, brandName, fee))) return;
+      const u = A.T.days[+di] && A.undoable(() => write(kind, di, ri, brandName, fee));
+      if (!u) return;
       A.renderAll();
-      lastFix = true;
+      lastFix = u;
       render();
       A.done(tr('Το πρόγραμμα άλλαξε'));
     }
     function write(kind, di, ri, brandName, fee) {
       const d = A.T.days[+di],
         r = ri !== '' ? d.rows[+ri] : null;
-      A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
       const addHow = (row, txt) => {
         if (row) row.how = [plain(row.how), txt].filter(Boolean).join(' ');
       };
@@ -284,7 +284,6 @@
         addHow(r, tr('Εισιτήριο αντί για μέρα πάσου.'));
       }
       if (kind === 'markpass') d.pass = true;
-      A.saveTrip();
     }
     window.TCPass = {brand: (s, r, d) => brand(s, r, d), check: T => check(T), trains: T => trains(T)};
     return {
@@ -298,17 +297,7 @@
           return true;
         }
         if (ds.act === 'pfixundo') {
-          const b = A.S.get('tc.undo.' + A.curId, null);
-          if (b) {
-            Object.keys(A.T).forEach(k => delete A.T[k]);
-            Object.assign(A.T, A.norm(JSON.parse(b)));
-            A.S.del('tc.undo.' + A.curId);
-            A.saveTrip();
-            A.renderAll();
-            lastFix = false;
-            render();
-            A.toast(tr('Αναιρέθηκε'));
-          }
+          A.undo(lastFix).then(ok => ok && render());
           return true;
         }
         return false;

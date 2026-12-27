@@ -46,6 +46,8 @@
         hourCycle: 'h23',
         timeZone: z || undefined
       }).format(new Date(t));
+    const ymd = (t, z) =>
+      new Intl.DateTimeFormat('en-CA', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: z || undefined}).format(new Date(t));
     const plus = (iso, n) => {
       const d = new Date(iso + 'T12:00:00Z');
       d.setUTCDate(d.getUTCDate() + n);
@@ -72,6 +74,12 @@
       [/renfe/i, 'Renfe'],
       [/MÁV/i, 'MÁV'],
       [/ZSSK|slovensk/i, 'ZSSK'],
+      [/^(České dráhy|Ceske Drahy)/i, 'České dráhy'],
+      [/Schweizerische Bundesbahnen/i, 'SBB'],
+      [/Chemins de fer Fran/i, 'SNCF'],
+      [/^Nederlandse Spoorwegen/i, 'NS'],
+      [/^FlixBus/i, 'FlixBus'],
+      [/^FlixTrain/i, 'FlixTrain'],
       [/WESTbahn/i, 'WESTbahn']
     ];
     const who = l => {
@@ -91,7 +99,9 @@
       if (sncf) return `${sncf[1].replace(/^Train /, '')} ${no || ''}`.trim();
       if (/^\p{L}{1,6} ?\d+$/u.test(n)) return n.replace(/^\p{L}+/u, q => q.toUpperCase());
       if (/^\p{L}+$/u.test(d) && d.length < 6 && !/^(NTV|DRF)$/.test(d)) return no && /^\d/.test(n) ? `${d} ${no}` : d; // AVE 3093
-      if (!d || d.length > 14 || /[/>]/.test(d) || /^(\d+|NTV|DRF)$/.test(d)) return `${who(l)} ${no || ''}`.trim() || d; // Italo 8977
+      if (/^\d+[A-Z]$/.test(d) && no) return `${who(l)} ${no}`; // «601A» is the line of a TGV, 6619 the train
+      if (/^\d{2,}$/.test(d) && !n) return `${who(l)} ${d}`; // Sweden: SJ 276
+      if (!d || d.length > 14 || /[/>_]/.test(d) || /^(\d+|NTV|DRF)$/.test(d)) return `${who(l)} ${no || ''}`.trim() || d; // Italo 8977
       return d;
     }
     const own = id => TCServer.official(id) ?? OFFICIAL.test(id || '');
@@ -144,8 +154,10 @@
             nums: L.map(l => (TCServer.own() ? title(l) + ' ' : '') + (l.tripShortName || l.routeShortName || '')).join(' '),
             changes: L.length - 1,
             src: [...new Set(L.map(who).filter(Boolean))].join(', '),
-            off: !L.every(l => own(l.tripId)), // put together by others: an estimate
-            parts: L.map(l => ({
+            off: !L.flatMap(l => l.rides || [l]).every(l => own(l.tripId)), // put together by others: an estimate
+            sea: L.some(l => /FERRY/.test(l.mode)),
+            next: Math.round((Date.parse(ymd(to, e.to?.tz || z)) - Date.parse(ymd(at, f.from?.tz || z))) / DAY), // arrives on the next day
+            parts: L.flatMap(l => l.rides || [l]).map(l => ({
               id: l.tripId || '',
               a: l.from,
               b: l.to,
@@ -176,32 +188,41 @@
     }
     // (the timetable also knows flights: a flight with an airport train is neither a train nor a bus journey)
     const fits = (L, mode) =>
-      mode === 'train' ? L.filter(o => o.train && !o.air) : mode === 'bus' ? L.filter(o => o.bus) : L;
+      mode === 'train' ? L.filter(o => o.train && !o.air) : mode === 'bus' ? L.filter(o => o.bus) : mode === 'ferry' ? L.filter(o => o.sea) : L;
     // real departures from → to on a day, from the wanted time on. When the timetable of that day is not out yet: the same weekday
     // in one or two weeks, marked est with that day (shown with «~» and «estimate»)
     async function options(from, to, date, at = '09:00', n = 5, mode = 'train') {
       if (!has(from) || !has(to)) return [];
       const z = tzAt(from),
         m = /^~?(\d{1,2})[:.](\d{2})/.exec(at) || [0, 9, 0],
-        q = async day => {
-          const w = moment(day, +m[1] * 60 + +m[2], z);
+        q = async (day, min = +m[1] * 60 + +m[2]) => {
+          const w = moment(day, min, z);
           const j = await TCServer.plan(from, to, w - 15 * MIN, {
               n: n + 3,
               mode,
               keep: true,
               good: x => fits(journeys(x, z), mode).length > 0
             }),
-            L = fits(journeys(j, z), mode)
-              .filter(o => o.at < w + DAY)
+            all = fits(journeys(j, z), mode),
+            L = all
+              // the trains of the next morning are not those of this day
+              .filter(o => ymd(o.at, z) === day)
               .map(o => (j.kept ? {...o, kept: j.kept} : o));
+          // the last one has left: the ones before it
+          if (!L.length && all.length && min > 60 && min === +m[1] * 60 + +m[2]) return (await q(day, Math.max(0, min - 360))).slice(-n);
           const seen = new Set();
           return L.filter(
             o =>
               o.to > o.at &&
               km(o.parts[0].a, o.parts[o.parts.length - 1].b) / ((o.to - o.at) / 36e5) < (o.train ? 280 : 110)
           )
-            .filter(o => !seen.has(o.dep + o.arr) && seen.add(o.dep + o.arr))
-            .slice(0, n);
+            .filter(o => {
+              // the same train to two stations of the town, once: the first is the one that ends nearest
+              const ids = o.parts.map(p => p.id).join();
+              if (seen.has(o.dep + o.arr) || (ids.length > 6 && seen.has(ids))) return false;
+              return seen.add(o.dep + o.arr).add(ids);
+            })
+            .slice(0, min === +m[1] * 60 + +m[2] ? n : 99);
         };
       const away = (new Date(date + 'T12:00:00Z') - TCClock.real()) / DAY;
       let L = [];
@@ -475,7 +496,14 @@
       try {
         for (let i = 0; i < L.length && A.curId === id; i++) {
           p?.(i / L.length, `${i + 1}/${L.length}`);
-          await check(L[i]).catch(e => {
+          await check(L[i])
+            .catch(async e => {
+              // over the limit of our server (many phones on one Wi-Fi): a minute later it goes on from the same train
+              if (e.status !== 429 || !TCServer.own()) throw e;
+              await new Promise(r => setTimeout(r, sweep.rest));
+              return check(L[i]);
+            })
+            .catch(e => {
             failed(keyOf(L[i]), true, id);
             throw e;
           });
@@ -493,6 +521,7 @@
       }
     }
     sweep.pause = 500;
+    sweep.rest = 61e3;
     function soon(ms = 6000) {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -720,26 +749,16 @@
     }
     function change(L) {
       if (!L.length) return;
-      const ok = A.atomic(() => {
-        A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
-        L.forEach(put);
-        A.saveTrip();
-      });
+      const u = A.undoable(() => L.forEach(put));
       cache = null;
-      if (!ok) return page();
+      if (!u) return page();
       A.renderAll();
       page();
       A.toast(L.length === 1 ? `${tr('Έγινε')} ${L[0].s.dep}` : tr('Οι ώρες άλλαξαν'), {
         label: tr('Αναίρεση'),
-        run() {
-          const b = A.S.get('tc.undo.' + A.curId, null);
-          if (!b) return;
-          Object.keys(A.T).forEach(k => delete A.T[k]);
-          Object.assign(A.T, A.norm(JSON.parse(b)));
-          A.S.del('tc.undo.' + A.curId);
+        async run() {
+          if (!(await A.undo(u))) return;
           cache = null;
-          A.saveTrip();
-          A.renderAll();
           page();
         }
       });
@@ -748,13 +767,14 @@
     // ---------- the same with the app closed: only trains that the simple question confirmed once, so that a change is a change
     function watch() {
       const P = window.Capacitor?.isNativePlatform?.() ? window.TCClock.plug('TCNative') : null;
-      if (!P?.watchTimes || !A.T || !TCServer.base()) return;
-      const S = store(),
-        now = TCClock.now(),
+      if (!P?.watchTimes || !TCServer.base()) return;
+      const now = TCClock.now(),
         on = A.S.get('tc.notif', {}).on;
       const L = !on
         ? []
-        : trains()
+        : window.TCTurn.each(t => {
+            const S = store();
+            return trains()
             .filter(x => x.w > now + DAY / 2 && S[keyOf(x)]?.sure)
             .slice(0, 25)
             .map(x => {
@@ -764,8 +784,8 @@
               for (let d = 14; d < 120; d += 7) at.push(x.w - d * DAY);
               const next = at.filter(t => t > now + 36e5).sort((a, b) => a - b);
               return {
-                key: keyOf(x),
-                url: TCServer.base() + TCServer.planUrl(x.r.from, x.r.to, x.w - 5 * MIN),
+                key: t.id + '~' + keyOf(x),
+                url: TCServer.base() + TCServer.planUrl(x.r.from, x.r.to, x.w - 5 * MIN, 6, 'train'),
                 dep: x.w,
                 // the phone keeps a few alarms per train; opening the app sets the next ones
                 at: next.slice(0, 8),
@@ -773,13 +793,22 @@
                 body: `${A.dm(x.d.date)} · ${e.from} → ${e.to}. ${tr('Πάτα για να δεις τη νέα ώρα.')}`
               };
             });
+          })
+            .sort((a, b) => a.dep - b.dep)
+            .slice(0, 25);
       // and one question a week: is the timetable of the first unpublished train out? (one notification, then the app looks at all)
-      const u = on && trains().find(x => x.w > now + DAY && S[keyOf(x)]?.st === 'unpub');
+      const u = on && window.TCTurn.each(t => {
+        const S = store();
+        return trains()
+          .filter(x => x.w > now + DAY && S[keyOf(x)]?.st === 'unpub')
+          .slice(0, 1)
+          .map(x => ({w: x.w, r: x.r, key: 'out|' + t.id + '~' + keyOf(x)}));
+      })[0];
       if (u)
         L.push({
-          key: 'out|' + keyOf(u),
+          key: u.key,
           out: true,
-          url: TCServer.base() + TCServer.planUrl(u.r.from, u.r.to, u.w - 5 * MIN),
+          url: TCServer.base() + TCServer.planUrl(u.r.from, u.r.to, u.w - 5 * MIN, 6, 'train'),
           dep: u.w,
           at: Array.from({length: 10}, (_, i) => now + (i + 1) * 7 * DAY).filter(t => t < u.w),
           title: tr('Βγήκαν δρομολόγια για το ταξίδι σου'),
@@ -827,6 +856,7 @@
           soon(400);
         }
       },
+      renew: watch,
       todayAfter: banner,
       notifs() {
         const n = A.S.get('tc.timesnew.' + A.curId, null);
@@ -898,7 +928,7 @@
         A.S.del('tc.times.' + id);
         ['timesno', 'timeserr', 'timesnew'].forEach(k => A.S.del(`tc.${k}.${id}`));
       },
-      _test: {harm, judge, journeys, check, wrong, said, links, asks, trainsNow: trains, keyOf, sweepAll: sweep, page}
+      _test: {watch, change, harm, judge, journeys, check, wrong, said, links, asks, trainsNow: trains, keyOf, sweepAll: sweep, page}
     };
   })()
 );

@@ -1,7 +1,7 @@
 /* Trip Companion — Plan B: «I missed my train / my train is late».
    Shows what is at stake (the day's later connections and plans), what the pass and the seat reservation mean now,
    the next trains (f-server.js: a journey planner on the open timetables of the railways, when
-   online; Google Maps transit link otherwise), and proposes the changed day, applied only with «Εφάρμοσε» and undoable (tc.undo.<id>). */
+   online; Google Maps transit link otherwise), and proposes the changed day, applied only with «Εφάρμοσε» and undoable (A.undoable / A.undo). */
 (window.TCX = window.TCX || []).push(
   (() => {
     const tr = window.I18N ? I18N.t : s => s;
@@ -327,28 +327,17 @@
       <div class="btns"><button class="btn small" type="button" data-act="pblogcopy">${tr('Αντιγραφή για τη φόρμα')}</button><a class="btn small" href="https://www.interrail.eu/en/support" target="_blank" rel="noopener" data-net>${tr('Φόρμα αποζημίωσης')}</a></div></div>`;
     }
     function applyPlan(x, P) {
-      const ok = A.atomic(() => {
-        A.S.set('tc.undo.' + A.curId, JSON.stringify(A.T));
-        A.T.days.find(y => y.date === x.d.date).rows = P.rows;
-        A.saveTrip();
-      });
-      if (!ok) return;
+      const u = A.undoable(() => (A.T.days.find(y => y.date === x.d.date).rows = P.rows));
+      if (!u) return;
       A.renderAll();
       A.done(tr('Το πρόγραμμα άλλαξε'));
-      st.applied = true;
+      st.applied = u;
       render();
     }
-    function undo() {
-      const b = A.S.get('tc.undo.' + A.curId, null);
-      if (!b) return;
-      Object.keys(A.T).forEach(k => delete A.T[k]);
-      Object.assign(A.T, A.norm(JSON.parse(b)));
-      A.S.del('tc.undo.' + A.curId);
-      A.saveTrip();
-      A.renderAll();
-      st.applied = false;
+    async function undo() {
+      if (!(await A.undo(st.applied))) return;
+      st.applied = null;
       render();
-      A.toast(tr('Αναιρέθηκε'));
     }
     function gmaps(x) {
       const e = ends(x),
@@ -418,7 +407,7 @@
                 return `<li class="${ch ? 'ch' : ''}"><span class="t">${A.esc(A.short(r.t))}</span><span>${A.esc(plain(r.what).slice(0, 80))}</span><b>${ch && o.t !== r.t ? tr('ήταν') + ' ' + A.esc(A.short(o.t)) : ch ? tr('σημείωση') : ''}</b></li>`;
               })
               .join('')}</ul>
-        <div class="btns">${st.applied ? `<b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b> <button class="btn" type="button" data-act="pbundo">${tr('Αναίρεση')}</button>` : `<button class="btn pri" type="button" data-act="pbapply">${tr('Εφάρμοσε')}</button>`}</div>`
+        <div class="btns">${st.applied?.id === A.curId ? `<b class="okt">${A.mark()}${tr('Εφαρμόστηκε')}</b>${A.undoHere(st.applied) ? ` <button class="btn" type="button" data-act="pbundo">${tr('Αναίρεση')}</button>` : ''}` : `<button class="btn pri" type="button" data-act="pbapply">${tr('Εφάρμοσε')}</button>`}</div>`
           : `<p class="muted">${tr('Διάλεξε ένα δρομολόγιο ή γράψε την ώρα, για να δεις το νέο πρόγραμμα.')}</p>`
       }
       <div class="btns"><button class="btn" type="button" data-act="pbask" data-net>${tr('Ρώτα τον βοηθό AI')}</button></div>
@@ -465,20 +454,20 @@
       click(t, ds) {
         if (ds.pbmode) {
           st.mode = ds.pbmode;
-          st.applied = false;
+          st.applied = null;
           render();
           return true;
         }
         if (ds.pbdelay) {
           st.delay = +ds.pbdelay;
-          st.applied = false;
+          st.applied = null;
           render();
           return true;
         }
         if (ds.pbpick != null) {
           st.pick = +ds.pbpick;
           st.manual = '';
-          st.applied = false;
+          st.applied = null;
           render();
           return true;
         }

@@ -125,7 +125,7 @@
       ids = g('tc.trips', []).map(t => t.id),
       n = {t: ids.length, e: 0, d: 0, j: 0, s: 0};
     for (const id of ids) {
-      n.e += g('tc.exp.' + id, []).length;
+      n.e += [].concat(g('tc.exp.' + id, [])).length;
       n.d += g('tc.docs.' + id, []).length;
       n.j += Object.keys(g('tc.jr.' + id, {}) || {}).length;
       n.s += (localStorage.getItem('tc.trip.' + id) || '').length;

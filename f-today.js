@@ -526,53 +526,118 @@
       [/εισιτ|ticket|μετρό|metro|bus|λεωφ|tram|ταξί|taxi|uber|τρέν|train|κράτησ|reserv/i, 'move'],
       [/hostel|ξενοδ|hotel|airbnb|κατάλυμ|δωμάτ|room/i, 'stay']
     ];
+    // the trip that the live notification is of, or was of when this was typed
+    function tripAt(ts) {
+      const d = A.ymd(new Date(ts)),
+        L = window.TCTurn.real();
+      return (L.find(x => x.a <= d && d <= x.b) || L[0])?.id || A.curId;
+    }
+    /* What was typed into the notification waits in the phone until it is an expense here: only then the phone is told that it is done ({done: [ts]}).
+       An amount that does not come out of the words is asked, a currency without a rate waits for the internet; neither is lost. tc.quickdone =
+       what became an expense already (the app may close between the two steps) */
+    let pulling = false;
+    const later = new Set(); // asked and left for another time: not again until the app opens anew
     async function pullQuick() {
       const N = NAT();
-      if (!N?.quick || !A.T) return;
-      let L = [];
+      if (!N?.quick || !A.T || pulling) return;
+      pulling = true;
       try {
-        L = JSON.parse((await N.quick()).list || '[]');
-      } catch (e) {}
-      if (!L.length) return;
-      const ok = [],
-        no = [];
-      L.forEach(q => {
-        const m = /-?\d(?:[\d.,]*\d)?/.exec(q.text),
-          amt = m ? Math.round(TCNum(m[0]) * 100) / 100 : 0;
-        if (!(amt > 0) || amt >= 1e10) return no.push(q.text);
-        const memo = q.text
-            .replace(m[0], '')
-            .replace(/[€$£]|eur\b/gi, '')
-            .trim()
-            .slice(0, 80);
-        const cat = CATK.find(([re]) => re.test(memo))?.[1] || A.T.budget.cats[0]?.id || 'food';
-        const date = A.T.days.some(d => d.date === A.ymd(new Date(q.ts)))
-          ? A.ymd(new Date(q.ts))
-          : A.T.days[A.curDay()]?.date || A.today();
-        ok.push({
-          id: A.uid(),
-          amt,
-          cat: A.T.budget.cats.some(c => c.id === cat) ? cat : A.T.budget.cats[0]?.id || cat,
-          memo,
-          date,
-          ts: q.ts
-        });
+        let L = [];
+        try {
+          L = JSON.parse((await N.quick({keep: true})).list || '[]');
+        } catch (e) {}
+        const was = A.S.get('tc.quickdone', []),
+          seen = L.filter(q => was.includes(q.ts)),
+          done = [],
+          wait = [];
+        for (const q of L.filter(q => !was.includes(q.ts) && !later.has(q.ts))) {
+          const r = await one(q).catch(e => (window.TCLog?.log('quick', e.message || String(e)), null));
+          if (r?.id) done.push(r);
+          else {
+            later.add(q.ts);
+            if (r?.wait) wait.push(r.wait);
+          }
+        }
+        const out = [...seen.map(q => q.ts), ...L.filter(q => A.S.get('tc.quickdone', []).includes(q.ts)).map(q => q.ts)];
+        if (out.length) await N.quick({done: [...new Set(out)]});
+        if (wait.length) A.toast(`${tr('Περιμένει ισοτιμία, θα μπει όταν έχεις internet')}: ${wait.join(' · ').slice(0, 80)}`);
+        else if (done.length)
+          A.toast(done.length === 1 ? `${tr('Μπήκε')}: ${done[0].say}` : `${tr('Μπήκαν')}: ${done.map(x => x.say).join(' + ')}`.slice(0, 120), {
+            label: tr('Δες'),
+            run: () => A.switchTo(done[0].trip) && (location.hash = '#money')
+          });
+      } finally {
+        pulling = false;
+      }
+    }
+    // one of them → {id, trip, say} | {wait} | null (left for later)
+    async function one(q) {
+      const id = tripAt(q.ts),
+        T = id === A.curId ? A.T : A.S.get('tc.trip.' + id, null);
+      if (!T) return null;
+      const M = window.TCMoney,
+        r = M.spoken(q.text, T.currency);
+      let amt = r.amt,
+        cur = r.cur;
+      const known = () => A.S.set('tc.quickdone', [...A.S.get('tc.quickdone', []), q.ts].slice(-60));
+      if (!r.sure || !(amt > 0) || amt >= A.MAXAMT) {
+        const c = cur || T.currency,
+          // («45 kr» in a trip in euros: whose kroner?)
+          L = r.all
+            .filter(x => x > 0 && x < A.MAXAMT)
+            .slice(-4)
+            .flatMap(x => (cur === '' ? ['SEK', 'NOK', 'DKK'] : [c]).map(k => [x, k])),
+          v = await A.choose(tr('Πόσο ήταν;'), `«${q.text}»`, [
+            ...L.map(([x, k]) => [`=${x}|${k}`, M.fmt(x, k)]),
+            ['other', tr('Άλλο ποσό')],
+            ['drop', tr('Μην το γράψεις')]
+          ], tr('Έξοδο από την ειδοποίηση'));
+        if (v === 'drop') return known(), null;
+        if (!v) return null;
+        if (v === 'other') {
+          const x = M.spoken(await A.askText(tr('Πόσο ήταν;'), 'text', {text: `«${q.text}»`, label: tr('Ποσό'), attr: 'inputmode="decimal"'}), c);
+          if (!(x.amt > 0) || x.amt >= A.MAXAMT) return null;
+          amt = x.amt;
+          if (x.cur !== T.currency) cur = x.cur;
+        } else [amt, cur] = [+v.slice(1).split('|')[0], v.split('|')[1]];
+        cur = cur || T.currency;
+      }
+      const e = {id: 'q' + q.ts.toString(36), amt, cat: '', memo: r.memo, date: '', ts: q.ts};
+      if (cur !== T.currency) {
+        const x = await M.ready(cur, T.currency);
+        if (!x) return {wait: q.text};
+        e.orig = {amt, cur, rate: x.rate, on: x.on};
+        e.amt = Math.max(0.01, Math.round(amt * x.rate * 100) / 100);
+      }
+      const C = T.budget?.cats || [],
+        cat = CATK.find(([re]) => re.test(r.memo))?.[1],
+        d = A.ymd(new Date(q.ts)),
+        me = A.S.get('tc.me.' + id, '');
+      e.cat = C.some(c => c.id === cat) ? cat : C[0]?.id || cat || 'food';
+      e.date = T.days.some(x => x.date === d) ? d : d < T.days[0].date ? T.days[0].date : T.days.at(-1).date;
+      if (T.people?.length >= 2 && T.people.includes(me)) e.by = me;
+      if (A.expOf(id).some(x => x.id === e.id)) return known(), {id: e.id, trip: id, say: M.fmt(e.amt, T.currency)};
+      const ok = A.atomic(() => {
+        if (id === A.curId) A.exp = [...A.exp, e];
+        else A.S.set('tc.exp.' + id, [...A.expOf(id), e]);
+        known();
       });
-      if (no.length) A.toast(`${tr('Από την ειδοποίηση δεν γράφτηκε, γιατί δεν βρέθηκε ποσό:')} ${no.join(' · ').slice(0, 80)}`);
-      if (!ok.length) return;
-      A.exp = [...A.exp, ...ok];
+      if (!ok || !A.expOf(id).some(x => x.id === e.id)) return null; // (no room, and it was said: it stays in the phone)
       A.renderMoney?.();
-      if (!A.exp.includes(ok[0])) return;
-      A.toast(`${trn(ok.length, tr('Μπήκε'), tr('Μπήκαν'))} ${ok.length} ${trn(ok.length, tr('έξοδο από την ειδοποίηση'), tr('έξοδα από την ειδοποίηση'))}`);
+      return {id: e.id, trip: id, say: `${M.fmt(e.amt, T.currency)}${e.memo ? ' · ' + e.memo : ''}`};
     }
     async function live() {
       const N = NAT();
-      if (!N?.ongoing || !A.T) return;
-      const c = A.S.get('tc.notif', {});
-      if (!c.on || c.live === false) {
+      if (!N?.ongoing) return;
+      const c = A.S.get('tc.notif', {}),
+        id = window.TCTurn.main();
+      if (!c.on || c.live === false || !id) {
         N.cancelOngoing?.().catch(() => {});
         return;
       }
+      A.as(id, () => liveOf(N));
+    }
+    function liveOf(N) {
       const Nx = window.TCX.find(x => x._test?.ends)?._test,
         n = Nx?.next(),
         x = n?.x;
@@ -632,6 +697,7 @@
             if (A.view === 'today' && !A.S.get('tc.tour29', false)) tour(0);
           }, 700);
       },
+      renew: () => live(),
       views: {
         search() {
           renderSearch(true);

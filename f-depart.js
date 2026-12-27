@@ -212,20 +212,21 @@
     let watchT = 0;
     function watch() {
       const P = native();
-      if (!P?.watch || !A.T) return;
+      if (!P?.watch) return;
       clearTimeout(watchT);
       watchT = setTimeout(() => {
         const now = TCClock.now(),
           c = A.S.get('tc.notif', {});
         const L =
           c.on && on()
-            ? (N()?.list() || [])
+            ? window.TCTurn.each(t =>
+              (N()?.list() || [])
                 .filter(x => x.w > now && x.w < now + 3 * 864e5 && has(x.r.from) && has(x.r.to))
                 .slice(0, 6)
                 .map(x => {
                   const e = N().ends(x);
                   return {
-                    key: keyOf(x),
+                    key: t.id + '~' + keyOf(x), // (the tap opens this trip)
                     url: url(x),
                     dep: x.w,
                     tol: tol(x),
@@ -235,7 +236,9 @@
                     gone: tr('Το τρένο σου ακυρώθηκε'),
                     body: `${A.short(x.r.t)} ${e.from} → ${e.to}. ${tr('Πάτα για να δεις τι αλλάζει.')}`
                   };
-                })
+                }))
+                .sort((a, b) => a.dep - b.dep)
+                .slice(0, 6)
             : [];
         P.watch({list: JSON.stringify(L)}).catch(() => {});
       }, 1500);
@@ -253,7 +256,8 @@
         document.addEventListener('change', e => e.target.dataset?.nf && watch());
         window.TCDepart = {
           open: (k, late) => {
-            if (k) openPlan(k, +late || 0);
+            const [id, row] = /~/.test(k || '') ? k.split('~') : [A.curId, k];
+            if (row && A.switchTo(id)) openPlan(row, +late || 0);
           }
         };
         setTimeout(watch, 4000);
@@ -264,6 +268,7 @@
         line();
       },
       saved: watch,
+      renew: watch,
       route(v) {
         if (v === 'today') setTimeout(tick, 0);
       },
@@ -297,7 +302,7 @@
       removed(id) {
         ['tkpick', 'delay'].forEach(k => A.S.del(`tc.${k}.${id}`));
       },
-      _test: {find, due, ticketFor, block, line, words}
+      _test: {watch, find, due, ticketFor, block, line, words}
     };
   })()
 );

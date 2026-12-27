@@ -280,6 +280,7 @@
         A.exp = E;
         put(k, {exp: e.id});
       } else if (i >= 0 && s.st === 'done') {
+        A.hook('expenseDeleted', E[i]); // (the group hears of it too)
         A.exp = E.filter(e => e.id !== s.exp);
         put(k, {exp: ''});
       }
@@ -304,6 +305,7 @@
         has = A.exp.some(e => e.id === s.exp);
       put(k, {st: 'off'});
       if (has && (await A.sure(tr('Να φύγει και το έξοδο της κράτησης;'), tr('Ναι, βγάλ’ το')))) {
+        A.hook('expenseDeleted', A.exp.find(e => e.id === s.exp));
         A.exp = A.exp.filter(e => e.id !== s.exp);
         put(k, {exp: ''});
       }
@@ -432,7 +434,10 @@
       expenseDeleted(e) {
         const S = store(),
           k = Object.keys(S).find(q => S[q].exp === e.id);
-        if (k) put(k, {exp: '', price: ''});
+        if (!k) return;
+        const was = S[k].price;
+        put(k, {exp: '', price: ''});
+        return n => put(k, {exp: n.id, price: was});
       },
       removed(id) {
         ['seats', 'seatfree', 'seattold'].forEach(k => A.S.del(`tc.${k}.${id}`));

@@ -27,6 +27,8 @@
       see: {}, // and for each city
       ideas: null, // what they mean (f-wish.js): {of, by, cities: {name: {ideas, keep}}}
       pass: {on: false, name: '', days: ''},
+      by: '', // the means that their words name
+      avoid: [], // and those that they refuse
       budget: '',
       cur: 'EUR',
       people: '',
@@ -115,8 +117,19 @@
     // a pass is for trains: without one in the trip it is not even asked
     const rails = () => legs().some(l => legOf(l).mode === 'train');
     // (D.by: the means that the traveller's words named, also for a town that is written later; a flight only from and to home)
-    const usual = l => (D.by && (D.by !== 'flight' || l.a === D.home || l.b === D.home) ? D.by : 'train');
-    const legOf = l => (D.legs[l.k] = D.legs[l.k] || {mode: usual(l), t: ''});
+    // Too far for a train (Athens → Tokyo): by plane. When everything that fits is refused, nothing is chosen for them ('')
+    const FAR = 2500;
+    function usual(l) {
+      if (D.by && (D.by !== 'flight' || l.a === D.home || l.b === D.home)) return D.by;
+      const far = l.a.lat != null && l.b.lat != null && TCTimes.km(l.a, l.b) > FAR;
+      return (far ? ['flight'] : ['train', 'bus']).find(m => !(D.avoid || []).includes(m)) || '';
+    }
+    // (auto: nobody has chosen it, so it follows what is found out about the towns)
+    function legOf(l) {
+      const g = (D.legs[l.k] = D.legs[l.k] || {mode: '', t: '', auto: 1});
+      if (g.auto) g.mode = usual(l);
+      return g;
+    }
     // a time chosen for another day is not a time any more
     const time = l => {
       const g = legOf(l);
@@ -204,7 +217,7 @@
         o = opts[l.k + '|' + l.date + '|' + g.mode],
         pub = /train|bus|ferry/.test(g.mode);
       const row = (x, i) =>
-        `<button type="button" class="wzopt" data-wzopt="${A.esc(l.k)}|${i}" aria-pressed="${t.replace('~', '') === x.dep && g.arr === x.arr}"><b>${x.est ? '~' : ''}${x.dep}</b><span>→ ${x.arr}</span><small>${A.esc(x.line)}${x.changes ? ` · ${x.changes} ${x.changes === 1 ? tr('αλλαγή') : tr('αλλαγές')}` : ''}</small></button>`;
+        `<button type="button" class="wzopt" data-wzopt="${A.esc(l.k)}|${i}" aria-pressed="${t.replace('~', '') === x.dep && g.arr === x.arr}"><b>${x.est ? '~' : ''}${x.dep}</b><span>→ ${x.arr}${x.next ? ` (+${x.next})` : ''}</span><small>${A.esc(x.line)}${x.changes ? ` · ${x.changes} ${x.changes === 1 ? tr('αλλαγή') : tr('αλλαγές')}` : ''}</small></button>`;
       return `<div class="wzl"><b>${A.od(l.a.name, l.b.name)}</b><small>${A.wd(l.date)} ${A.dm(l.date)}</small></div>
       <div class="opts">${MODES()
         .map(
@@ -212,6 +225,7 @@
             `<button type="button" data-wzmode="${A.esc(l.k)}|${m}" aria-pressed="${g.mode === m}">${n}</button>`
         )
         .join('')}</div>
+      ${g.mode ? '' : `<p class="muted">${tr('Διάλεξε με τι θα πας.')}</p>`}
       ${o?.busy ? `<p class="muted wzload">${tr('Ψάχνω δρομολόγια…')}</p>` : ''}
       ${o?.L?.length ? whence(o.L) : ''}
       ${o?.L?.length ? `<div class="wzopts">${o.L.map(row).join('')}</div>${o.L.length < 24 ? `<button type="button" class="lnk" data-wzmore="${A.esc(l.k)}" data-net>${tr('Αργότερα')} ›</button>` : ''}` : ''}
