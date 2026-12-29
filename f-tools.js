@@ -41,7 +41,7 @@
       location.href = 'sms:?body=' + encodeURIComponent(text);
     }
     const appText = () =>
-      `Trip Companion\n${tr('Δωρεάν εφαρμογή για ταξίδια. Δουλεύει και χωρίς internet.')}\n\niPhone: ${window.TCLinks.web}\nAndroid: ${window.TCLinks.apk}`;
+      `Dromolo\n${tr('Δωρεάν εφαρμογή για ταξίδια. Δουλεύει και χωρίς internet.')}\n\niPhone: ${window.TCLinks.web}\nAndroid: ${window.TCLinks.apk}`;
     async function shareWhere(btn) {
       const lab = btn.innerHTML;
       btn.disabled = true;
@@ -67,7 +67,7 @@
     }
 
     // ---------- backup / restore
-    const SKIP = /^tc\.(gemini|openrouter|groq|bkpass|pin|gen|restored|aicool|aimodels|plans|sources|inst|bkw|bksnooze|cfg|cfgts|rules|rulests|upd|updts)$/; // the AI keys stay on this phone only, and the addresses of the services come only from us
+    const SKIP = /^tc\.(gemini|openrouter|groq|bkpass|pin|gen|restored|aicool|aimodels|plans|sources|inst|bkw|bksnooze|cfg|cfgts|rules|rulests|upd|updts|pinbad|pinask|moved|moving|move|mvask|mvtold|bknum)$/; // the AI keys stay on this phone only, and the addresses of the services come only from us
     async function backup(opts) {
       const ls = {};
       for (let i = 0; i < localStorage.length; i++) {
@@ -96,7 +96,7 @@
         ls,
         files
       });
-      const pass = opts?.pass ?? (A.$('#bkpass')?.value || '');
+      const pass = opts?.pass || '';
       if (pass) json = JSON.stringify(await window.TCSecure.sealText(json, pass));
       const name = `trip-companion-backup-${A.today()}${pass ? '.tcbak' : '.json'}`;
       if (opts?.file) return {json, name};
@@ -238,8 +238,10 @@
       }
       el.innerHTML = `<div class="sec"><h3>${tr('Αντίγραφο ασφαλείας')}</h3><p>${window.TCPlat.ios ? tr('Ένα αρχείο με όλα: ταξίδια, έξοδα, λίστες, ημερολόγιο, έγγραφα και φωτογραφίες. Κράτησέ το στο iCloud Drive, στο email σου ή σε άλλο κινητό. Τα κλειδιά AI δεν μπαίνουν μέσα.') : tr('Ένα αρχείο με όλα: ταξίδια, έξοδα, λίστες, ημερολόγιο, έγγραφα και φωτογραφίες. Κράτησέ το στο Google Drive, στο email σου ή σε άλλο κινητό. Το κλειδί Gemini δεν μπαίνει μέσα.')}</p>
       <p class="muted">${last ? tr('Τελευταίο αντίγραφο:') + ' ' + new Date(last).toLocaleDateString(I18N.loc) : tr('Δεν έχεις κρατήσει αντίγραφο ακόμα.')} · ${tr('Κείμενα')} ${TCFiles.size(used * 2)}</p>${window.TCWeb?.note() || ''}
-      <label class="fl"><span>${tr('Κωδικός (προαιρετικός): κρυπτογραφεί το αρχείο')}</span><input type="password" id="bkpass" autocomplete="new-password"></label>${window.TCSecure?.pin() ? `<p class="muted">${tr('Έχεις έγγραφα με PIN. Βάλε κωδικό και στο αντίγραφο, για να μην τα ανοίξει όποιος βρει το αρχείο.')}</p>` : ''}
-      <div class="btns"><button class="btn pri" type="button" data-act="bkup">${tr('Δημιουργία αντιγράφου')}</button></div>${window.TCSecure?.autoHtml?.() || ''}</div>
+      <p><b>${tr('Με κωδικό, για να μην το ανοίγει όποιος βρει το αρχείο.')}</b> ${tr('Χωρίς τον κωδικό δεν ανοίγει από κανέναν, ούτε από εμάς. Γράψε τον κάπου.')}</p>
+      <label class="fl"><span>${tr('Κωδικός, τουλάχιστον 6 χαρακτήρες')}</span><input type="password" id="bkpass" autocomplete="new-password"></label>
+      <label class="fl"><span>${tr('Ο κωδικός ξανά')}</span><input type="password" id="bkpass2" autocomplete="new-password"></label>
+      <div class="btns"><button class="btn pri" type="button" data-act="bkup">${tr('Αντίγραφο με κωδικό')}</button><button class="btn" type="button" data-act="bkplain">${tr('Χωρίς κωδικό')}</button></div>${window.TCSecure?.autoHtml?.() || ''}</div>
       <div class="sec"><h3>${tr('Επαναφορά')}</h3><p>${tr('Διάλεξε ένα αρχείο αντιγράφου. Αντικαθιστά ό,τι υπάρχει τώρα στο κινητό.')}</p><div class="btns"><button class="btn" type="button" data-act="bkrestore">${tr('Επαναφορά από αρχείο')}</button></div></div>`;
     }
 
@@ -472,7 +474,8 @@
     return {
       init(api) {
         A = api;
-        if (!TCClock.on) settle().catch(() => {}); // a restore that was interrupted
+        // (f-move.js brings a whole phone in the same way)
+        window.TCCopy = {backup, SKIP, NEW, sweep, settle, ready: TCClock.on ? null : settle().catch(() => {})}; // a restore that was interrupted
         addEventListener('online', () => keepBase());
         keepBase(9000);
       },
@@ -540,9 +543,19 @@
           A.sure(tr('Να σβηστεί ο αποθηκευμένος χάρτης;')).then(y => y && TCMap.clearOffline().then(renderOffmap));
           return true;
         }
-        if (ds.act === 'bkup') {
+        if (ds.act === 'bkup' || ds.act === 'bkplain') {
+          const pass = ds.act === 'bkup' ? A.$('#bkpass').value : '';
+          if (ds.act === 'bkup') {
+            const no = pass.length < 6 ? tr('Γράψε πρώτα έναν κωδικό με τουλάχιστον 6 χαρακτήρες.') : pass !== A.$('#bkpass2').value ? tr('Οι δύο κωδικοί δεν είναι ίδιοι.') : '';
+            if (no) {
+              A.toast(no);
+              A.$(pass.length < 6 ? '#bkpass' : '#bkpass2').focus();
+              return true;
+            }
+          }
           t.disabled = true;
-          backup()
+          (pass || !window.TCSecure?.pin() ? Promise.resolve(true) : A.sure(tr('Έχεις έγγραφα με PIN. Χωρίς κωδικό στο αντίγραφο, όποιος βρει το αρχείο βλέπει όλα τα άλλα και μπορεί να δοκιμάσει PIN.'), tr('Χωρίς κωδικό')))
+            .then(y => y && backup({pass}))
             .then(r => r && A.done(`${tr('Έτοιμο')} · ${TCFiles.size(r.size)}`))
             .catch(e => A.toast(e.message || String(e)))
             .finally(() => {

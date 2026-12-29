@@ -376,6 +376,7 @@ One leg per train (a change of trains = two legs). Use the local times printed o
         window.TCDepart?.open(sh.planb, sh.late);
         return;
       } // the notification of a delay
+      if (sh.move) return window.TCMove?.go(sh.move); // the other app of ours
       if (sh.times) {
         const id = /^(?:out\|)?([^~|]+)~/.exec(sh.key || '')?.[1];
         if (id && !A.switchTo(id)) return;
@@ -459,7 +460,7 @@ One leg per train (a change of trains = two legs). Use the local times printed o
               N.shared()
                 .then(sh => {
                   // (also a notification or the widget that opened a closed app)
-                  if (sh && (sh.path || sh.text || sh.planb || sh.times || sh.quick)) received(sh);
+                  if (sh && (sh.path || sh.text || sh.planb || sh.times || sh.quick || sh.move)) received(sh);
                 })
                 .catch(() => {}),
             700

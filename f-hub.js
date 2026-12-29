@@ -156,6 +156,7 @@
         keys = ['gemini', 'openrouter', 'groq'].some(p => window.TCAI?.key(p)),
         u = window.TCWeb?.update || window.TCUpdate?.();
       el.innerHTML = `${u?.web ? `<button class="golink upd" type="button" data-act="webupd"><b class="okt">${A.mark()}${tr('Νέα έκδοση')} ${A.esc(u.v)}</b><span>${tr('Ενημέρωση τώρα: έχει κατέβει ήδη και τα δεδομένα σου μένουν.')}</span></button>` : u ? `<button class="golink upd" type="button" data-act="updwin"><b class="okt">${A.mark()}${tr('Νέα έκδοση')} ${A.esc(u.v)}</b><span>${tr('Δες τι αλλάζει και κατέβασέ τη. Τα δεδομένα σου μένουν.')}</span></button>` : ''}
+      ${window.TCMove?.line() || ''}
       ${window.TCWeb?.wantsInstall() ? go('#install', tr('Βάλ’ τη στην οθόνη Αφετηρίας'), tr('Τρία βήματα, δωρεάν, χωρίς App Store.')) : ''}
       ${window.TCWeb?.droid() ? `<button class="golink" type="button" data-act="instgo" data-net><b>${tr('Έχεις Android; Κατέβασε την εφαρμογή')}</b><span>${tr('Με ειδοποιήσεις και widget.')}</span></button>` : ''}
       <h3 class="cap">${tr('Στο ταξίδι')}</h3>

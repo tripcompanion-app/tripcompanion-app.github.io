@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0d0d0d">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' 'sha256-UUy8H4RwllPkByAr1YZ1YG0HrQqzQDDzWobDoofEcs0=' 'sha256-5hR1W0TVMi5NavpZAG5X2ctInzwLHPs3zMMDKPWUA0g=' 'sha256-lOUwHtLtYkXcREMW/1S0Vx6c7GwAOfmxxi7pdRmBQFE=' 'sha256-dv79mrXLM3b2ZxKoMw0+VEhVXfGAMaPlPxtt0N20daQ=' 'sha256-DUckzCBCbAE4m7r3nFqGrhHA7q6fwhstC2eZ9BBt2+c=' 'sha256-mcQejwPnwxCHfayhN7t8Ien3KRF27by722ZwpUqklpg='; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' 'sha256-UUy8H4RwllPkByAr1YZ1YG0HrQqzQDDzWobDoofEcs0=' 'sha256-E++i+G0v8PcbSb4zUA3Li5zxH4ZAuz8cCd+wjWbxvEY=' 'sha256-5hR1W0TVMi5NavpZAG5X2ctInzwLHPs3zMMDKPWUA0g=' 'sha256-lOUwHtLtYkXcREMW/1S0Vx6c7GwAOfmxxi7pdRmBQFE=' 'sha256-dv79mrXLM3b2ZxKoMw0+VEhVXfGAMaPlPxtt0N20daQ=' 'sha256-DUckzCBCbAE4m7r3nFqGrhHA7q6fwhstC2eZ9BBt2+c=' 'sha256-mcQejwPnwxCHfayhN7t8Ien3KRF27by722ZwpUqklpg='; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
 <script>(function () {
   try {
     new RegExp('(?<=a)b');
@@ -23,6 +23,61 @@
     '<head><meta name="viewport" content="width=device-width"></head><body id="old" style="margin:0;padding:40px 24px;background:#e4002b;color:#fff;font:700 20px/1.45 -apple-system,sans-serif"><h1 style="font-size:28px">Trip Companion</h1><p>' +
     (T[l] || T.en) +
     '</p></body>';
+})();
+</script>
+<script>(function () {
+  var NEW = 'https://dromolo-app.github.io/',
+    DATA = /^(tc\.(trip|exp|jr|docs|chk|gid|glive)\.|reh~)/,
+    NONE = /^\s*(\[\s*\]|null|)\s*$/;
+  try {
+    if (location.hostname !== 'tripcompanion-app.github.io' || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return;
+    var LS = localStorage,
+      i,
+      k;
+    for (i = 0; i < LS.length; i++) {
+      k = LS.key(i);
+      if (DATA.test(k) || (k === 'tc.trips' && !NONE.test(LS.getItem(k)))) return;
+    }
+    if (!navigator.onLine || !indexedDB.databases) return;
+    var go = function () {
+      window.stop();
+      location.replace(NEW + '?tc' + location.hash);
+    };
+    // nothing of the user in it: a file, or a text that was not yet on the disk (keep.js)
+    var empty = function (db, store) {
+      return new Promise(function (ok, no) {
+        var q = indexedDB.open(db);
+        q.onerror = q.onblocked = no;
+        q.onsuccess = function () {
+          var d = q.result;
+          if (!d.objectStoreNames.contains(store)) return d.close(), no();
+          var s = d.transaction(store).objectStore(store),
+            c = db === 'tc-keep' ? s.getAll() : s.count();
+          c.onerror = no;
+          c.onsuccess = function () {
+            d.close();
+            var some = c.result.filter
+              ? c.result.some(function (x) {
+                  return x.v !== null && (DATA.test(x.k) || (x.k === 'tc.trips' && !NONE.test(x.v)));
+                })
+              : c.result;
+            some ? no() : ok();
+          };
+        };
+      });
+    };
+    indexedDB
+      .databases()
+      .then(function (L) {
+        var has = function (n) {
+          return L.some(function (x) {
+            return x.name === n;
+          });
+        };
+        return Promise.all([has('tc-files') && empty('tc-files', 'files'), has('tc-keep') && empty('tc-keep', 'w')]);
+      })
+      .then(go, function () {});
+  } catch (e) {}
 })();
 </script>
 <script>(function () {
@@ -386,6 +441,7 @@ body {
 </header>
 <div id="netbar" role="status" hidden></div>
 <div id="mntbar" role="status" hidden></div>
+<div id="mvbar" hidden></div>
 <div id="instbar" hidden></div>
 <main id="main">
 
@@ -772,6 +828,8 @@ body {
 <script src="f-booking.js"></script>
 <script src="f-group.js"></script>
 <script src="f-sync.js"></script>
+<script src="f-move.js"></script>
+<script src="f-webmove.js"></script>
 <script src="f-depart.js"></script>
 <script src="f-turn.js"></script>
 <script src="f-library.js"></script>

@@ -8,9 +8,10 @@
    · «New version available» from the latest release of the public library repo (where every APK is also published). */
 // Where the app runs: inside the Android app («native») or in a browser («web»). Everything that only one of them can do asks here.
 // where the app is found, for the one who gets it from a friend and for an Android phone that opened the web page
+// (this is the last version with this name: it gives the addresses of Dromolo. What it reads itself stays where it was: LIB below)
 window.TCLinks = {
-  web: 'https://tripcompanion-app.github.io/',
-  apk: 'https://github.com/tripcompanion-app/trip-library/releases/latest/download/TripCompanion.apk'
+  web: 'https://dromolo-app.github.io/',
+  apk: 'https://github.com/dromolo-app/trip-library/releases/latest/download/TripPlanner-Dromolo.apk'
 };
 window.TCPlat = (() => {
   const ua = navigator.userAgent || '';
@@ -407,14 +408,10 @@ window.TCPlat = (() => {
       A = api;
       tr = window.I18N ? I18N.t : tr;
       setTimeout(() => {
-        refresh();
-        checkUpdate().then(() => {
-          if (upd) A.renderTrips?.();
-          window.TCNews?.look();
-        });
+        refresh(); // (this is the last version with this name: it looks for no newer one, f-move.js shows the way to Dromolo)
       }, 2500);
       // an app that stays open for days looks again when it comes back to the front (at most twice a day)
-      document.addEventListener('visibilitychange', () => document.hidden || Promise.all([refresh(), checkUpdate()]).then(() => window.TCNews?.look()));
+      document.addEventListener('visibilitychange', () => document.hidden || refresh());
     },
     views: {
       status: Object.assign(() => renderStatus(), {noTrip: true}),

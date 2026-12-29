@@ -411,17 +411,18 @@
           if (/^rp(did|want)$/.test(e.target.id)) preview();
         });
         // was the app cut while it was on the screen?
-        const mark = on => C.raw.set('tc.alive', on ? '1' : '0'),
-          cut = C.raw.get('tc.alive') === '1';
+        // (a new version closes the app too, and so does the way to the app with the new name: only the same version was cut)
+        const ON = JSON.stringify(window.TC_VERSION || ''),
+          mark = on => C.raw.set('tc.alive', on ? ON : '0'),
+          cut = C.raw.get('tc.alive') === ON;
         mark(!document.hidden);
         document.addEventListener('visibilitychange', () => mark(!document.hidden));
         addEventListener('pagehide', () => mark(false));
         if (cut && window.Capacitor?.isNativePlatform?.()) {
           act(tr('έκλεισε απότομα'));
-          setTimeout(
-            () => A.toast(tr('Έκλεισε απότομα. Θες να στείλεις αναφορά;'), {label: tr('Ναι'), run: () => begin('bug')}),
-            2500
-          );
+          // never over the buttons of a window: it waits until that is closed
+          const say = () => (window.TCWin?.busy() ? setTimeout(say, 1000) : A.toast(tr('Έκλεισε απότομα. Θες να στείλεις αναφορά;'), {label: tr('Ναι'), run: () => begin('bug')}));
+          setTimeout(say, 2500);
         }
       },
       views: {report: Object.assign(draw, {noTrip: true}), reports: Object.assign(list, {noTrip: true})},

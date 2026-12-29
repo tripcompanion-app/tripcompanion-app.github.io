@@ -17,7 +17,7 @@
   const DAY = 864e5;
   const inApp = () =>
     P.ios && (!/Safari\//.test(navigator.userAgent) || /FBAN|FBAV|Instagram/.test(navigator.userAgent));
-  const wantsInstall = () => P.ios && !P.installed && !TCClock.on;
+  const wantsInstall = () => P.ios && !P.installed && !TCClock.on && !window.TCWebMove; // (nobody puts the old address on the home screen any more: f-webmove.js)
   // an Android phone that opened the page: the real app is a download away
   const droid = () => /Android/.test(navigator.userAgent) && !P.installed && !TCClock.on;
   async function apk() {
@@ -187,7 +187,7 @@
   }
   // at hand on every main screen, until it is there or the × is tapped (then after three days)
   const TABS = ['new', 'trips', 'today', 'moves', 'map', 'money', 'tools', 'library'];
-  const bars = (v = A.view) => (wantsInstall() || droid()) && TABS.includes(v) && TCClock.real() > A.S.get('tc.instz', 0);
+  const bars = (v = A.view) => !window.TCWebMove && (wantsInstall() || droid()) && TABS.includes(v) && TCClock.real() > A.S.get('tc.instz', 0);
   function bar(v) {
     const on = !!A && bars(v),
       el = A?.$('#instbar');

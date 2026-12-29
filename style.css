@@ -2165,6 +2165,11 @@ textarea.scrolls {
   margin-top: 0;
 }
 /* full-screen viewer */
+/* a document behind a PIN while the app is not in front */
+.viewer.away .vbody,
+.viewer.away .vbar b {
+  visibility: hidden;
+}
 .viewer {
   position: fixed;
   inset: 0;
@@ -8842,4 +8847,78 @@ table.mini.chr td:first-child {
 }
 .readybig .gtk {
   flex: none;
+}
+
+/* f-webmove.js: the steps to the new page */
+.mvsteps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.mvsteps li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wmaddr {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+/* f-move.js: the line and the numbers of the way from Trip Companion */
+#mvbar {
+  flex: none;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft);
+}
+#mvbar button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#mvbar b {
+  flex: 1;
+  min-width: 0;
+}
+#mvbar svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.mvt {
+  width: 100%;
+  margin: 4px 0 14px;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.mvt th,
+.mvt td {
+  padding: 9px 0 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mvt th {
+  font-size: 12px;
+  vertical-align: bottom;
+}
+.mvt td:first-child {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  padding-left: 0;
+  text-align: left;
 }
